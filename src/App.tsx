@@ -903,14 +903,13 @@ function DeviceGlyph({ kind }: { kind: DeviceKind }) {
   return <span className={`device-glyph glyph-${kind.toLowerCase()}`}><Icon size={18} strokeWidth={1.8} /></span>
 }
 
-function LoginPage({ onSignIn, message }: { onSignIn: () => Promise<void>; message: string }) {
+function LoginPage({ onSignIn }: { onSignIn: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     if (!email.trim()) {
@@ -925,23 +924,7 @@ function LoginPage({ onSignIn, message }: { onSignIn: () => Promise<void>; messa
       setError('Enter your password.')
       return
     }
-    setIsSubmitting(true)
-    try {
-      await onSignIn()
-    } catch (signInError) {
-      const details = signInError instanceof Error ? signInError.message : ''
-      if (signInError instanceof TypeError || /failed to fetch|networkerror/i.test(details)) {
-        setError("The server can't be reached. Start the backend and check that it allows this page, then try again.")
-      } else if (/\(404\)/.test(details)) {
-        setError('The sample sign-in endpoint is unavailable. Restart the backend and try again.')
-      } else if (/\(503\)/.test(details)) {
-        setError('The sample account is missing. Restart the backend to seed alex.mercer@acme.io, then try again.')
-      } else {
-        setError(details || 'Sample sign-in failed. Check the backend and try again.')
-      }
-    } finally {
-      setIsSubmitting(false)
-    }
+    onSignIn()
   }
 
   return <main className="login-screen" aria-current="page">
@@ -954,11 +937,11 @@ function LoginPage({ onSignIn, message }: { onSignIn: () => Promise<void>; messa
         <h1 id="login-title">Welcome to GateLogiq</h1>
         <p>Sign in to view the device governance app.</p>
       </div>
-      <form className="login-form" noValidate onSubmit={(event) => void submit(event)}>
+      <form className="login-form" noValidate onSubmit={submit}>
         <label className="login-field"><span>Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" autoComplete="username" required /></label>
         <label className="login-field"><span>Password</span><span className="password-input-wrap login-password-wrap"><input type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" required /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>
-        {(error || message) && <p className="login-help-message" role="alert">{error || message}</p>}
-        <button className="login-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Please wait…' : 'Sign in'}</button>
+        {error && <p className="login-help-message" role="alert">{error}</p>}
+        <button className="login-submit" type="submit">Sign in</button>
       </form>
       <p className="login-sample-hint">Sample login: alex.mercer@acme.io with any password</p>
     </section>
@@ -967,13 +950,16 @@ function LoginPage({ onSignIn, message }: { onSignIn: () => Promise<void>; messa
 
 function App() {
   const initialRoute = useRef(resolveRoute(window.location.pathname))
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [authLoading, setAuthLoading] = useState(true)
-  const [authMessage, setAuthMessage] = useState('')
-  const [userEmail, setUserEmail] = useState('')
-  const [userDisplayName, setUserDisplayName] = useState('')
-  const [userId, setUserId] = useState('')
-  const [userRole, setUserRole] = useState<PortalUser['role']>('Auditor')
+  const [isAuthenticated, setIsAuthenticated] = useState(() => sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in')
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'ready' | 'offline'>(() =>
+    sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'checking' : 'offline')
+  const [backendRetryToken, setBackendRetryToken] = useState(0)
+  const [isBuiltInSampleMode, setIsBuiltInSampleMode] = useState(false)
+  const [userEmail, setUserEmail] = useState(() => sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'alex.mercer@acme.io' : '')
+  const [userDisplayName, setUserDisplayName] = useState(() => sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'Customer IT Administrator' : '')
+  const [userId, setUserId] = useState(() => sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' : '')
+  const [userRole, setUserRole] = useState<PortalUser['role']>(() =>
+    sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'SystemAdmin' : 'Auditor')
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true)
@@ -1023,11 +1009,9 @@ function App() {
   const helpCloseButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
+    if (!isAuthenticated) return
     let cancelled = false
-    if (sessionStorage.getItem('gatelogiq.sample-session') !== 'signed-in') {
-      setAuthLoading(false)
-      return () => { cancelled = true }
-    }
+    setBackendStatus('checking')
     createSamplePortalSession()
       .then((user) => {
         if (cancelled) return
@@ -1035,21 +1019,17 @@ function App() {
         setUserDisplayName(user.displayName)
         setUserId(user.id)
         setUserRole(user.role)
-        setIsAuthenticated(true)
+        setIsBuiltInSampleMode(false)
+        setIsDemoMode(false)
+        setBackendStatus('ready')
       })
       .catch(() => {
-        if (!cancelled) {
-          sessionStorage.removeItem('gatelogiq.sample-session')
-          setAuthMessage("Couldn't restore the sample session. Sign in again.")
-          setIsAuthenticated(false)
-        }
+        if (!cancelled) setBackendStatus('offline')
       })
-      .finally(() => { if (!cancelled) setAuthLoading(false) })
     return () => { cancelled = true }
-  }, [])
+  }, [isAuthenticated, backendRetryToken])
 
   useEffect(() => {
-    if (authLoading) return
     const path = window.location.pathname.replace(/\/+$/, '') || '/'
     if (!isAuthenticated && path !== '/login') {
       window.history.replaceState(null, '', '/login')
@@ -1057,7 +1037,7 @@ function App() {
       window.history.replaceState(null, '', '/dashboard')
       setScreen('dashboard')
     }
-  }, [authLoading, isAuthenticated])
+  }, [isAuthenticated])
 
   useEffect(() => {
     const normalizeLocation = () => {
@@ -1079,7 +1059,10 @@ function App() {
   }, [screen])
 
   useEffect(() => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated || backendStatus !== 'ready' || isBuiltInSampleMode) {
+      if (isBuiltInSampleMode) setIsLoading(false)
+      return
+    }
     let cancelled = false
     setIsLoading(true)
     setApiError('')
@@ -1114,20 +1097,25 @@ function App() {
         setDashboardMetrics(null)
         setIsDemoMode(false)
         setDemoDataScope(null)
-        setConnectionRetryMessage(reloadToken > 0 ? 'The live service returned an error. Please review the message below.' : '')
-        setApiError('We couldn’t load the live records. Please try again.')
+        setBackendStatus('offline')
       } finally {
         if (!cancelled) setIsLoading(false)
       }
     }
     void loadGovernanceData()
     return () => { cancelled = true }
-  }, [isAuthenticated, tenant, workspace, reloadToken])
+  }, [isAuthenticated, backendStatus, isBuiltInSampleMode, tenant, workspace, reloadToken])
 
   useEffect(() => {
     if (!isAuthenticated) return
     let cancelled = false
     if (isDemoMode) {
+      setWorkspaceAlerts([])
+      setAlertsError('')
+      setAlertsLoading(false)
+      return () => { cancelled = true }
+    }
+    if (backendStatus !== 'ready' || isBuiltInSampleMode) {
       setWorkspaceAlerts([])
       setAlertsError('')
       setAlertsLoading(false)
@@ -1149,11 +1137,12 @@ function App() {
       })
       .finally(() => { if (!cancelled) setAlertsLoading(false) })
     return () => { cancelled = true }
-  }, [isAuthenticated, isDemoMode, tenant, workspace, reloadToken])
+  }, [isAuthenticated, isDemoMode, backendStatus, isBuiltInSampleMode, tenant, workspace, reloadToken])
 
   useEffect(() => {
-    if (!isAuthenticated || isDemoMode) {
+    if (!isAuthenticated || isDemoMode || backendStatus !== 'ready' || isBuiltInSampleMode) {
       setManagedWorkspaces([])
+      setWorkspacesLoading(false)
       return
     }
     let cancelled = false
@@ -1177,10 +1166,10 @@ function App() {
         if (!cancelled) setWorkspacesLoading(false)
       })
     return () => { cancelled = true }
-  }, [isAuthenticated, isDemoMode, tenant, workspace, reloadToken])
+  }, [isAuthenticated, isDemoMode, backendStatus, isBuiltInSampleMode, tenant, workspace, reloadToken])
 
   useEffect(() => {
-    if (!isAuthenticated || isDemoMode) return
+    if (!isAuthenticated || isDemoMode || backendStatus !== 'ready' || isBuiltInSampleMode) return
     let cancelled = false
     getPortalSettings(getApiScope(tenant, workspace))
       .then((settings) => {
@@ -1192,10 +1181,14 @@ function App() {
         if (!cancelled) setApiError("Couldn't load workspace settings. Dates are shown in UTC.")
       })
     return () => { cancelled = true }
-  }, [isAuthenticated, isDemoMode, tenant, workspace, reloadToken])
+  }, [isAuthenticated, isDemoMode, backendStatus, isBuiltInSampleMode, tenant, workspace, reloadToken])
 
   useEffect(() => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated || backendStatus !== 'ready' || isBuiltInSampleMode) {
+      setMdmOverview(null)
+      setMdmOverviewLoading(false)
+      return
+    }
     let cancelled = false
     setMdmOverviewLoading(true)
     void getMdmIntegrations(getApiScope(tenant, workspace))
@@ -1209,7 +1202,7 @@ function App() {
         if (!cancelled) setMdmOverviewLoading(false)
       })
     return () => { cancelled = true }
-  }, [isAuthenticated, tenant, workspace, reloadToken])
+  }, [isAuthenticated, backendStatus, isBuiltInSampleMode, tenant, workspace, reloadToken])
 
   useEffect(() => {
     if (!isAuthenticated || !isDemoMode || isLoading || !demoDataScope
@@ -1280,7 +1273,7 @@ function App() {
   }, [isAuthenticated])
 
   const pendingCount = devices.filter((device) => device.approval === 'Pending').length
-  const canManageWorkspace = userRole === 'SystemAdmin' || userRole === 'WorkspaceAdmin'
+  const canManageWorkspace = !isBuiltInSampleMode && (userRole === 'SystemAdmin' || userRole === 'WorkspaceAdmin')
   const selectedDevice = devices.find((device) => device.recordId === selectedDeviceId || device.id === selectedDeviceId) ?? devices[0]
   const reviewDevice = devices.find((device) => device.id === reviewDeviceId) ?? null
   const latestDeviceSyncAt = devices.reduce<string | null>((latest, device) => {
@@ -1430,6 +1423,7 @@ function App() {
   }
 
   async function applyInventoryLifecycleAction(device: Device, action: 'Suspend' | 'Revoke', reason: string) {
+    if (isBuiltInSampleMode) return
     const outcome = action === 'Suspend' ? 'suspended' : 'revoked'
     if (isDemoMode) {
       setDevices((current) => current.map((item) => item.recordId === device.recordId
@@ -1454,7 +1448,7 @@ function App() {
   }
 
   async function submitDecision(decision: 'Approved' | 'Rejected', justification: string) {
-    if (!reviewDevice || !justification.trim()) return
+    if (isBuiltInSampleMode || !reviewDevice || !justification.trim()) return
     if (isDemoMode) {
       setDevices((current) => current.map((device) =>
         device.recordId === reviewDevice.recordId ? { ...device, approval: decision } : device))
@@ -1482,6 +1476,7 @@ function App() {
     reason: string,
     options: ApprovalDecisionOptions,
   ): Promise<ApprovalConfirmation> {
+    if (isBuiltInSampleMode) throw new Error('The built-in sample data is read-only.')
     const trimmedReason = reason.trim()
     if (trimmedReason.length < 12) throw new Error('Please enter a reason with at least 12 characters.')
 
@@ -1561,6 +1556,7 @@ function App() {
     providerId: MdmProviderId,
     simulateFailure = false,
   ): Promise<MdmSyncHistoryItem> {
+    if (isBuiltInSampleMode) throw new Error('The built-in sample data is read-only.')
     setIsSyncing(true)
     try {
       const result = await syncMdmProvider(getApiScope(tenant, workspace), providerId, simulateFailure)
@@ -1576,6 +1572,7 @@ function App() {
   }
 
   async function runIntuneSync() {
+    if (isBuiltInSampleMode) return
     setApiError('')
     try {
       await runProviderSync('intune')
@@ -1615,17 +1612,21 @@ function App() {
     demoWorkspaceRef.current = next
     setDemoWorkspace(next)
     let demoData: { devices: Device[]; audit: AuditEvent[] }
-    try {
-      demoData = loadDemoWorkspaceData(tenant, next)
-      setApiError('')
-    } catch (storageError) {
-      console.error('Unable to restore saved demo data.', storageError)
+    if (isBuiltInSampleMode) {
       demoData = { devices: createDemoDevices(next), audit: createDemoAudit() }
-      setApiError('Saved demo data could not be restored; the initial sample data is shown.')
+    } else {
+      try {
+        demoData = loadDemoWorkspaceData(tenant, next)
+        setApiError('')
+      } catch (storageError) {
+        console.error('Unable to restore saved demo data.', storageError)
+        demoData = { devices: createDemoDevices(next), audit: createDemoAudit() }
+        setApiError('Saved demo data could not be restored; the initial sample data is shown.')
+      }
     }
     setDevices(demoData.devices)
     setAudit(demoData.audit)
-    setDemoDataScope({ tenant, workspace: next })
+    setDemoDataScope(isBuiltInSampleMode ? null : { tenant, workspace: next })
     setSelectedDeviceId(demoData.devices[0]?.recordId ?? '')
     setReviewDeviceId(null)
     setNotice(`Demo workspace switched to ${next}.`)
@@ -1635,19 +1636,23 @@ function App() {
   function switchTenant(nextTenant: string) {
     setTenant(nextTenant)
     if (!isDemoMode) return
-    setUserEmail(getDemoProfileEmail(nextTenant))
+    if (!isBuiltInSampleMode) setUserEmail(getDemoProfileEmail(nextTenant))
     let demoData: { devices: Device[]; audit: AuditEvent[] }
-    try {
-      demoData = loadDemoWorkspaceData(nextTenant, demoWorkspace)
-      setApiError('')
-    } catch (storageError) {
-      console.error('Unable to restore saved demo data.', storageError)
+    if (isBuiltInSampleMode) {
       demoData = { devices: createDemoDevices(demoWorkspace), audit: createDemoAudit() }
-      setApiError('Saved demo data could not be restored; the initial sample data is shown.')
+    } else {
+      try {
+        demoData = loadDemoWorkspaceData(nextTenant, demoWorkspace)
+        setApiError('')
+      } catch (storageError) {
+        console.error('Unable to restore saved demo data.', storageError)
+        demoData = { devices: createDemoDevices(demoWorkspace), audit: createDemoAudit() }
+        setApiError('Saved demo data could not be restored; the initial sample data is shown.')
+      }
     }
     setDevices(demoData.devices)
     setAudit(demoData.audit)
-    setDemoDataScope({ tenant: nextTenant, workspace: demoWorkspace })
+    setDemoDataScope(isBuiltInSampleMode ? null : { tenant: nextTenant, workspace: demoWorkspace })
     setSelectedDeviceId(demoData.devices[0]?.recordId ?? '')
     setReviewDeviceId(null)
   }
@@ -1672,6 +1677,11 @@ function App() {
   }
 
   function navigate(next: Screen, deviceFilter: DeviceInventoryFilter = 'all', deviceId?: string) {
+    if (isBuiltInSampleMode && !['dashboard', 'devices', 'approvals', 'compliance', 'signals', 'audit', 'alerts'].includes(next)) {
+      setNotice('This sample view is read-only. Live data is available when the server is running.')
+      window.setTimeout(() => setNotice(''), 4000)
+      return
+    }
     if (next === 'devices') setDeviceInventoryFilter(deviceFilter)
     const routeDeviceId = next === 'signals' ? deviceId : deviceId ?? selectedDeviceId
     const nextPath = screenPath(next, routeDeviceId)
@@ -1741,39 +1751,88 @@ function App() {
     setAuditSearchRequest((current) => ({ query, version: current.version + 1 }))
   }
 
-  async function signOut() {
+  function signOut() {
     sessionStorage.removeItem('gatelogiq.sample-session')
     setProfileMenuOpen(false)
     setIsNotificationsOpen(false)
     setIsSearchOpen(false)
     setIsAuthenticated(false)
+    setBackendStatus('offline')
+    setIsBuiltInSampleMode(false)
+    setIsDemoMode(false)
     setUserEmail('')
     setUserDisplayName('')
     setUserId('')
     setUserRole('Auditor')
     window.history.replaceState(null, '', '/login')
     setScreen('dashboard')
-    try {
-      await signOutPortalUser()
-      setAuthMessage('')
-    } catch {
-      setAuthMessage("The sample login ended, but the server couldn't confirm sign out.")
-    }
+    void signOutPortalUser().catch((error: unknown) => console.warn('Unable to revoke the sample session.', error))
   }
 
-  if (authLoading) return <main className="login-screen"><div className="loading-state" role="status">Checking your sign-in…</div></main>
-  if (!isAuthenticated) return <LoginPage message={authMessage} onSignIn={async () => {
-    const user = await createSamplePortalSession()
+  function signIn() {
     sessionStorage.setItem('gatelogiq.sample-session', 'signed-in')
-    setAuthMessage('')
-    setUserEmail(user.email)
-    setUserDisplayName(user.displayName)
-    setUserId(user.id)
-    setUserRole(user.role)
+    setUserEmail('alex.mercer@acme.io')
+    setUserDisplayName('Customer IT Administrator')
+    setUserId('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+    setUserRole('SystemAdmin')
+    setBackendStatus('checking')
+    setIsLoading(true)
+    setDevices([])
+    setAudit([])
+    setDashboardMetrics(null)
+    setIsBuiltInSampleMode(false)
+    setIsDemoMode(false)
     setIsAuthenticated(true)
     window.history.replaceState(null, '', '/dashboard')
     setScreen('dashboard')
-  }} />
+  }
+
+  function retryBackend() {
+    setIsBuiltInSampleMode(false)
+    setIsDemoMode(false)
+    setBackendStatus('checking')
+    setIsLoading(true)
+    setBackendRetryToken((current) => current + 1)
+  }
+
+  function showBuiltInSampleData() {
+    const sampleDevices = createDemoDevices('Engineering')
+    setTenant('Acme Corporation')
+    setWorkspace('Production')
+    setDemoWorkspace('Engineering')
+    demoWorkspaceRef.current = 'Engineering'
+    setDevices(sampleDevices)
+    setAudit(createDemoAudit())
+    setDashboardMetrics(null)
+    setManagedWorkspaces([])
+    setWorkspaceAlerts([])
+    setMdmOverview(null)
+    setDemoDataScope(null)
+    setIsDemoMode(true)
+    setIsBuiltInSampleMode(true)
+    setIsLoading(false)
+    setApiError('')
+    setScreen('dashboard')
+    window.history.replaceState(null, '', '/dashboard')
+  }
+
+  if (!isAuthenticated) return <LoginPage onSignIn={signIn} />
+  if (backendStatus === 'offline' && !isBuiltInSampleMode) return <main className="login-screen" aria-current="page">
+    <div className="login-glow login-glow-left" />
+    <div className="login-glow login-glow-right" />
+    <section className="login-card" aria-labelledby="server-status-title">
+      <div className="login-brand-mark"><ShieldCheck size={25} strokeWidth={1.9} /></div>
+      <div className="login-brand-name">GateLogiq <span>DEVICE GOVERNANCE</span></div>
+      <div className="login-heading">
+        <h1 id="server-status-title">The server is not running.</h1>
+        <p>Double-click start.bat, then press Retry.</p>
+      </div>
+      <div className="login-form">
+        <button type="button" className="login-submit" onClick={retryBackend}>Retry</button>
+        <button type="button" className="button button-secondary" onClick={showBuiltInSampleData}>View with built-in sample data</button>
+      </div>
+    </section>
+  </main>
 
   return (
     <div className="app-shell app-shell-enter" data-time-zone={adminTimeZone} data-role={userRole}>
@@ -1908,7 +1967,13 @@ function App() {
         </header>
 
         <main className="page-content">
-          {screen === 'applications'
+          {isBuiltInSampleMode
+            ? <div className="connection-banner connection-banner-demo" role="status">
+              <span className="connection-banner-icon"><MonitorCog size={18} /></span>
+              <div><strong>Showing built-in sample data.</strong><span>The server is not running, so changes are not saved.</span></div>
+              <button type="button" className="button button-secondary" onClick={retryBackend}>Retry</button>
+            </div>
+            : screen === 'applications'
             ? null
             : isDemoMode && screen !== 'intune'
             ? <details className="connection-banner connection-banner-demo" aria-label="Sample data status">
@@ -1946,6 +2011,7 @@ function App() {
             tenant={tenant}
             workspace={visibleWorkspace}
             isDemoMode={isDemoMode}
+            isBuiltInSampleMode={isBuiltInSampleMode}
             isLoading={isLoading}
             error={apiError}
             isSyncing={isSyncing}
@@ -2388,6 +2454,7 @@ function DashboardPage({
   tenant,
   workspace,
   isDemoMode,
+  isBuiltInSampleMode,
   isLoading,
   error,
   isSyncing,
@@ -2403,6 +2470,7 @@ function DashboardPage({
   tenant: string
   workspace: string
   isDemoMode: boolean
+  isBuiltInSampleMode: boolean
   isLoading: boolean
   error: string
   isSyncing: boolean
@@ -2594,7 +2662,9 @@ function DashboardPage({
             </div>}
         {!isLoading && !hasError && <div className="dashboard-health-footer">
           <span>{isDemoMode ? 'Sample data only; sync actions are simulated.' : 'Provider activity is simulated in this environment.'}</span>
-          <button type="button" className="button button-secondary" onClick={onSync} disabled={isSyncing}><RefreshCw size={14} className={isSyncing ? 'sync-spinning' : undefined} />{isSyncing ? 'Syncing…' : 'Sync now'}</button>
+          {isBuiltInSampleMode
+            ? <span className="muted-cell">Read-only sample data</span>
+            : <button type="button" className="button button-secondary" onClick={onSync} disabled={isSyncing}><RefreshCw size={14} className={isSyncing ? 'sync-spinning' : undefined} />{isSyncing ? 'Syncing…' : 'Sync now'}</button>}
         </div>}
       </section>
     </div>

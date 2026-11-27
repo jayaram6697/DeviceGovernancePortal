@@ -344,7 +344,7 @@ export type ApiWorkApplicationActivity = {
   source: string
 }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5080').replace(/\/$/, '')
+const apiBaseUrl = ''
 
 const tenantIds: Record<string, string> = {
   'Acme Corporation': '11111111-1111-4111-8111-111111111111',

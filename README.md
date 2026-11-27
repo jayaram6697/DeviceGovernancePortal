@@ -16,25 +16,30 @@ This project demonstrates how an organization can review managed devices before 
 
 Each module page includes a short guide explaining its purpose, common actions, and why it matters. The Compliance page also labels its example policy criteria; policy configuration is not available in the portal. The demo sign-in accepts any email and password. When the API is unavailable, the client uses browser-local sample data; demo actions do not contact Intune or change real devices. Application registration is currently held in client memory and is not saved by the API.
 
-## Run locally
+## How to run (2 minutes)
 
-Requires Node.js and the .NET 8 SDK. PostgreSQL and Docker are optional; if PostgreSQL is unavailable, the API uses persistent SQLite storage at `DeviceGovernancePlatform.Server/mdm_governance.db`.
+### Prerequisites
 
-1. In Visual Studio Terminal, change to `DeviceGovernancePlatform.Server`.
-2. Set the environment so Development settings and User Secrets are loaded:
-   `$env:ASPNETCORE_ENVIRONMENT = "Development"`
-3. Optionally start PostgreSQL with Docker:
-   `docker run -d --name mdm-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=devicemanagement -p 5432:5432 postgres:16-alpine`
-   Configure credentials locally with .NET User Secrets (do not commit passwords):
-   `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=devicemanagement;Username=postgres;Password=<your-local-password>"`
-4. If `dotnet ef` is not installed, install the EF Core 8 CLI:
-   `dotnet tool install --global dotnet-ef --version 8.0.11`
-5. PostgreSQL migrations are applied automatically at API startup. To apply them manually, run `dotnet ef database update`; for future schema changes, first run `dotnet ef migrations add <MigrationName>`. SQLite creates the model on first startup.
-6. Start the API: `dotnet run`
-7. Open Swagger at `http://localhost:5080/swagger`.
-8. Start the client in another terminal from the repository root: `npm run dev`.
+- Node.js 20 or later (Node.js 20 LTS recommended; Vite 6 requires Node.js 18 or later).
+- .NET 8 SDK (`net8.0` is the backend target).
 
-The client uses `http://localhost:5080` by default. Override it with `VITE_API_BASE_URL` when the API is hosted elsewhere.
+### Start the app
+
+1. Double-click `start.bat` in the project folder.
+2. Wait for the backend check; your browser opens `http://localhost:5173`.
+3. Sign in with `alex.mercer@acme.io` and any non-empty password. Any valid-looking email also works; the app always uses the sample Customer IT Administrator.
+
+On first start, the backend creates its SQLite database, applies migrations, and seeds the sample data. The database is stored at `DeviceGovernancePlatform.Server/mdm_governance.db` and is not included in Git. The frontend sends API requests through the Vite `/api` proxy to `http://localhost:5080`.
+
+Double-click `stop.bat` to close both app windows.
+
+### If it doesn't work
+
+- If a prerequisite is missing, install Node.js from [nodejs.org](https://nodejs.org) or the .NET 8 SDK from [dotnet.microsoft.com/download](https://dotnet.microsoft.com/download), then reopen the project.
+- If a port is already in use, close the other app using port 5080 or 5173 and run `start.bat` again.
+- If the page says the server is not running, check the GateLogiq Backend window, start the app with `start.bat`, then press **Retry**. You can also choose **View with built-in sample data** for a read-only preview.
+
+PostgreSQL is optional. To use it instead of SQLite, configure `ConnectionStrings:DefaultConnection` through .NET User Secrets or an environment variable before starting the backend.
 
 ## API scope headers
 

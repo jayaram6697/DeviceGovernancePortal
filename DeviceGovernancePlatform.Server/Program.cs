@@ -15,7 +15,7 @@ var postgresConnectionError = string.Empty;
 var isLocalDotnetRun = !builder.Environment.IsEnvironment("Docker")
     && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"));
 
-if (!isLocalDotnetRun && !string.IsNullOrWhiteSpace(postgresConnectionString))
+if (!string.IsNullOrWhiteSpace(postgresConnectionString))
 {
     try
     {
@@ -99,10 +99,25 @@ builder.Services.AddSingleton<IRemoteCommandQueue>(services =>
 builder.Services.AddHostedService(services =>
     services.GetRequiredService<RemoteCommandQueue>());
 builder.Services.AddCors(options => options.AddPolicy("ReactDevelopmentClient", policy =>
-    policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173")
+{
+    if (builder.Environment.IsDevelopment())
+    {
+        policy.SetIsOriginAllowed(origin =>
+            Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttp
+            && (string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(uri.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase)));
+    }
+    else
+    {
+        policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173");
+    }
+
+    policy
         .AllowAnyHeader()
         .AllowAnyMethod()
-        .AllowCredentials()));
+        .AllowCredentials();
+}));
 
 var app = builder.Build();
 
@@ -180,11 +195,12 @@ using (var scope = app.Services.CreateScope())
 
     try
     {
-        if (usePostgres)
-        {
-            await dataContext.Database.MigrateAsync();
-        }
-        else
+        var appliedMigrations = await dataContext.Database.GetAppliedMigrationsAsync();
+        var hasLegacySqliteSchema = !usePostgres
+            && !appliedMigrations.Any()
+            && await HasSqliteDeviceSchemaAsync(dataContext);
+
+        if (hasLegacySqliteSchema)
         {
             await dataContext.Database.EnsureCreatedAsync();
             await dataContext.EnsureSqliteLifecycleStateColumnAsync();
@@ -197,6 +213,11 @@ using (var scope = app.Services.CreateScope())
             await dataContext.EnsureSqliteWorkspaceTablesAsync();
             await dataContext.EnsureSqlitePortalSettingsTablesAsync();
             await dataContext.EnsureSqlitePortalUserTablesAsync();
+            await MarkLegacySqliteMigrationsAppliedAsync(dataContext);
+        }
+        else
+        {
+            await dataContext.Database.MigrateAsync();
         }
 
         await dataContext.EnsureAuditIntegrityAsync();
@@ -205,8 +226,48 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        app.Logger.LogError(ex, "Database initialization failed. Continuing with the API running in degraded mode.");
+        app.Logger.LogCritical(ex, "Database initialization failed; the API cannot start.");
+        throw;
     }
 }
 
 app.Run();
+
+static async Task<bool> HasSqliteDeviceSchemaAsync(DataContext dataContext)
+{
+    var connection = dataContext.Database.GetDbConnection();
+    var closeConnection = connection.State != System.Data.ConnectionState.Open;
+    if (closeConnection)
+    {
+        await connection.OpenAsync();
+    }
+
+    try
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'DeviceMasterRecords' LIMIT 1;";
+        return await command.ExecuteScalarAsync() is not null;
+    }
+    finally
+    {
+        if (closeConnection)
+        {
+            await connection.CloseAsync();
+        }
+    }
+}
+
+static async Task MarkLegacySqliteMigrationsAppliedAsync(DataContext dataContext)
+{
+    await dataContext.Database.ExecuteSqlRawAsync(
+        "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" TEXT NOT NULL CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY, \"ProductVersion\" TEXT NOT NULL);");
+
+    var productVersion = typeof(DbContext).Assembly.GetName().Version?.ToString(3) ?? "8.0.11";
+    foreach (var migration in dataContext.Database.GetMigrations())
+    {
+        await dataContext.Database.ExecuteSqlRawAsync(
+            "INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({0}, {1});",
+            migration,
+            productVersion);
+    }
+}
