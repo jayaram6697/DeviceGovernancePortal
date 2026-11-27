@@ -1024,7 +1024,10 @@ function App() {
         setBackendStatus('ready')
       })
       .catch(() => {
-        if (!cancelled) setBackendStatus('offline')
+        if (!cancelled) {
+          setBackendStatus('offline')
+          showBuiltInSampleData()
+        }
       })
     return () => { cancelled = true }
   }, [isAuthenticated, backendRetryToken])
@@ -1098,6 +1101,7 @@ function App() {
         setIsDemoMode(false)
         setDemoDataScope(null)
         setBackendStatus('offline')
+        showBuiltInSampleData()
       } finally {
         if (!cancelled) setIsLoading(false)
       }

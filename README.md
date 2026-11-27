@@ -14,7 +14,7 @@ This project demonstrates how an organization can review managed devices before 
 - **Operations:** MDM sync status, alerts, audit history, and CSV/JSON reports.
 - **Administration:** Tenant/workspace selection, administrator profile information, and links to available controls.
 
-Each module page includes a short guide explaining its purpose, common actions, and why it matters. The Compliance page also labels its example policy criteria; policy configuration is not available in the portal. The demo sign-in accepts any email and password. When the API is unavailable, the client uses browser-local sample data; demo actions do not contact Intune or change real devices. Application registration is currently held in client memory and is not saved by the API.
+Each module page includes a short guide explaining its purpose, common actions, and why it matters. The Compliance page also labels its example policy criteria; policy configuration is not available in the portal. The demo sign-in accepts any email and password. If the API is unavailable after sign-in, the client opens the dashboard with built-in, read-only sample data and shows a Retry button; changes are not saved. Demo actions do not contact Intune or change real devices. Application registration is currently held in client memory and is not saved by the API.
 
 ## How to run (2 minutes)
 
