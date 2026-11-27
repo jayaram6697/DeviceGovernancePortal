@@ -16,4 +16,6 @@ public sealed record AuditRecord
     public required string TargetDisplayName { get; init; }
     public required string Outcome { get; init; }
     public required string Reason { get; init; }
+    public string PreviousHash { get; init; } = string.Empty;
+    public string EntryHash { get; init; } = string.Empty;
 }

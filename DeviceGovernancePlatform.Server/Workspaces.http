@@ -1,0 +1,31 @@
+@baseUrl = http://localhost:5080
+@tenantId = 11111111-1111-4111-8111-111111111111
+@workspaceId = aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+
+### List workspaces for the selected tenant
+GET {{baseUrl}}/api/v1/admin/workspaces
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Create a workspace
+POST {{baseUrl}}/api/v1/admin/workspaces
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "name": "Customer Support",
+  "description": "Support team devices"
+}
+
+### Update a workspace
+PUT {{baseUrl}}/api/v1/admin/workspaces/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "name": "Production",
+  "description": "Primary business workspace",
+  "isEnabled": true
+}

@@ -1,0 +1,62 @@
+@baseUrl = http://localhost:5080
+@tenantId = 11111111-1111-4111-8111-111111111111
+@workspaceId = aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+@applicationId = 00000000-0000-4000-8000-000000000001
+
+### List work apps for the selected tenant
+GET {{baseUrl}}/api/v1/admin/applications
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Get a work app
+GET {{baseUrl}}/api/v1/admin/applications/{{applicationId}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Get recent work app activity
+GET {{baseUrl}}/api/v1/admin/applications/{{applicationId}}/activity
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Register a work app
+POST {{baseUrl}}/api/v1/admin/applications
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "name": "GateLogiq Example",
+  "webAddress": "https://app.example.com",
+  "appId": "com.gatelogiq.example",
+  "allowedWorkspaces": ["Production"],
+  "apiScopes": ["pwa.access"]
+}
+
+### Update a work app
+PUT {{baseUrl}}/api/v1/admin/applications/{{applicationId}}
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "name": "GateLogiq Example",
+  "webAddress": "https://app.example.com",
+  "appId": "com.gatelogiq.example",
+  "allowedWorkspaces": ["Production", "Engineering"],
+  "apiScopes": ["pwa.access", "workspace.read"]
+}
+
+### Disable a work app
+POST {{baseUrl}}/api/v1/admin/applications/{{applicationId}}/disable
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "reason": "The app is no longer in use."
+}
+
+### Enable a work app
+POST {{baseUrl}}/api/v1/admin/applications/{{applicationId}}/enable
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}

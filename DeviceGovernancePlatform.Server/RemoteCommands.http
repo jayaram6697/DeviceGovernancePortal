@@ -1,0 +1,53 @@
+@baseUrl = http://localhost:5080
+@tenantId = 11111111-1111-4111-8111-111111111111
+@workspaceId = aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+@deviceId = 00000000-0000-4000-8000-000000000008
+@commandId = 00000000-0000-4000-8000-000000000000
+
+### List workspace command history
+GET {{baseUrl}}/api/v1/admin/commands?status=All
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Get one command
+GET {{baseUrl}}/api/v1/admin/commands/{{commandId}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Get commands for a device
+GET {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/commands
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Request a supported command
+POST {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/commands
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "command": "SYNC",
+  "reason": "Refresh device information after the owner reported an update."
+}
+
+### Request a retire command (device name confirmation is required)
+POST {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/commands
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "command": "RETIRE",
+  "reason": "The device has been replaced and should leave active use.",
+  "deviceNameConfirmation": "Surface Pro 10"
+}
+
+### Approve a wipe command as a second administrator
+POST {{baseUrl}}/api/v1/admin/commands/{{commandId}}/approve
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "reason": "Confirmed that the device is lost and the work data must be removed."
+}

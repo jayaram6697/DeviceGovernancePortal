@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using DeviceGovernancePlatform.Server.Data;
 using DeviceGovernancePlatform.Server.Services;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +47,27 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddAuthentication("PortalCookie")
+    .AddCookie("PortalCookie", options =>
+    {
+        options.Cookie.Name = "GateLogiq.Portal";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorization();
 builder.Services.AddDbContext<DataContext>(options =>
 {
     if (usePostgres && !string.IsNullOrWhiteSpace(postgresConnectionString))
@@ -59,10 +81,28 @@ builder.Services.AddDbContext<DataContext>(options =>
 });
 builder.Services.AddSingleton<IDeviceGovernanceStore, InMemoryDeviceGovernanceStore>();
 builder.Services.AddScoped<DemoDataSeeder>();
+builder.Services.AddScoped<IWorkApplicationRegistryService, WorkApplicationRegistryService>();
+builder.Services.AddDataProtection();
+builder.Services.AddScoped<IMdmProviderAdapter, DevelopmentMdmProviderAdapter>();
+builder.Services.AddScoped<IMdmIntegrationService, MdmIntegrationService>();
+builder.Services.AddSingleton<MdmIntegrationPermissionService>();
+builder.Services.AddScoped<IRemoteCommandProviderAdapter, DevelopmentRemoteCommandProviderAdapter>();
+builder.Services.AddScoped<IRemoteCommandService, RemoteCommandService>();
+builder.Services.AddScoped<IWorkspaceAlertService, WorkspaceAlertService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IWorkspaceManagementService, WorkspaceManagementService>();
+builder.Services.AddScoped<IPortalSettingsService, PortalSettingsService>();
+builder.Services.AddSingleton<RemoteCommandQueue>();
+builder.Services.AddSingleton<IRemoteCommandQueue>(services =>
+    services.GetRequiredService<RemoteCommandQueue>());
+builder.Services.AddHostedService(services =>
+    services.GetRequiredService<RemoteCommandQueue>());
 builder.Services.AddCors(options => options.AddPolicy("ReactDevelopmentClient", policy =>
     policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173")
         .AllowAnyHeader()
-        .AllowAnyMethod()));
+        .AllowAnyMethod()
+        .AllowCredentials()));
 
 var app = builder.Build();
 
@@ -88,8 +128,51 @@ app.UseSwaggerUI(options =>
     options.RoutePrefix = "swagger";
 });
 app.UseCors("ReactDevelopmentClient");
+app.UseAuthentication();
+app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path;
+    if ((path.StartsWithSegments("/api/v1/admin") || path.StartsWithSegments("/api/v1/access"))
+        && context.User.Identity?.IsAuthenticated == true
+        && !context.User.IsInRole("SystemAdmin"))
+    {
+        var tenantClaim = context.User.FindFirst("tenant_id")?.Value;
+        var requestedTenant = context.Request.Headers["X-Tenant-Id"].ToString();
+        if (string.IsNullOrWhiteSpace(tenantClaim)
+            || !string.Equals(tenantClaim, requestedTenant, StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { message = "You do not have access to this company." });
+            return;
+        }
+
+        var requestedWorkspace = context.Request.Headers["X-Workspace-Id"].ToString();
+        if (Guid.TryParse(requestedWorkspace, out var workspaceId)
+            && !context.User.Claims.Any(claim => claim.Type == "workspace_id"
+                && Guid.TryParse(claim.Value, out var assignedWorkspace) && assignedWorkspace == workspaceId))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { message = "You do not have access to this workspace." });
+            return;
+        }
+
+        var isAccessEvaluation = path.Equals("/api/v1/access/evaluate", StringComparison.OrdinalIgnoreCase)
+            && HttpMethods.IsPost(context.Request.Method);
+        if (!HttpMethods.IsGet(context.Request.Method)
+            && !isAccessEvaluation
+            && !context.User.IsInRole("WorkspaceAdmin"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { message = "You do not have permission to make this change." });
+            return;
+        }
+    }
+
+    await next();
+});
 app.MapGet("/", () => Results.Redirect("/swagger"));
-app.MapControllers();
+app.MapControllers().RequireAuthorization();
 
 using (var scope = app.Services.CreateScope())
 {
@@ -105,8 +188,18 @@ using (var scope = app.Services.CreateScope())
         {
             await dataContext.Database.EnsureCreatedAsync();
             await dataContext.EnsureSqliteLifecycleStateColumnAsync();
+            await dataContext.EnsureSqliteInventoryColumnsAsync();
+            await dataContext.EnsureSqliteApplicationTableAsync();
+            await dataContext.EnsureSqliteMdmIntegrationTablesAsync();
+            await dataContext.EnsureSqliteRemoteCommandTablesAsync();
+            await dataContext.EnsureSqliteAlertTablesAsync();
+            await dataContext.EnsureSqliteReportTablesAsync();
+            await dataContext.EnsureSqliteWorkspaceTablesAsync();
+            await dataContext.EnsureSqlitePortalSettingsTablesAsync();
+            await dataContext.EnsureSqlitePortalUserTablesAsync();
         }
 
+        await dataContext.EnsureAuditIntegrityAsync();
         var seeder = scope.ServiceProvider.GetRequiredService<DemoDataSeeder>();
         await seeder.SeedIfEmptyAsync();
     }

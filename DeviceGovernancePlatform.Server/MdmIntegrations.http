@@ -1,0 +1,56 @@
+@baseUrl = http://localhost:5080
+@tenantId = 11111111-1111-4111-8111-111111111111
+@workspaceId = aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+
+### List provider status and permissions
+GET {{baseUrl}}/api/v1/admin/integrations/providers
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### List recent sync history
+GET {{baseUrl}}/api/v1/admin/integrations/history?outcome=All
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Save a provider schedule
+PUT {{baseUrl}}/api/v1/admin/integrations/intune/schedule
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "scheduleMinutes": 30
+}
+
+### Save connection settings and consent
+PUT {{baseUrl}}/api/v1/admin/integrations/intune/connect
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "tenantIdentifier": "example-tenant",
+  "clientId": "example-client",
+  "consentGranted": true,
+  "clientSecret": ""
+}
+
+### Sync the current provider device list
+POST {{baseUrl}}/api/v1/admin/integrations/intune/sync
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "simulateFailure": false
+}
+
+### Test a sync failure (Development only)
+POST {{baseUrl}}/api/v1/admin/integrations/intune/sync
+Content-Type: application/json
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "simulateFailure": true
+}
