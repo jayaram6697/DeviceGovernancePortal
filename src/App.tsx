@@ -3077,7 +3077,7 @@ function ApplicationsPage({
               <td><div className="application-app-id"><code title={application.appId}>{application.appId}</code><button type="button" title="Copy app ID" aria-label={`Copy app ID for ${application.name}`} onClick={(event) => { event.stopPropagation(); void copyValue(application.appId) }}><Copy size={13} /></button></div></td>
               <td><div className="application-workspace-chips">{application.allowedWorkspaces.map((item) => <span key={item}>{item}</span>)}</div></td>
               <td><span className={`application-status ${application.isEnabled ? 'application-status-active' : 'application-status-disabled'}`}>{application.isEnabled ? 'Active' : 'Disabled'}</span></td>
-              <td>{canManage ? <div className="application-actions"><button type="button" onClick={(event) => { event.stopPropagation(); startEdit(application) }}>Edit</button><button type="button" onClick={(event) => { event.stopPropagation(); if (application.isEnabled) { setDisableApplication(application); setDisableReason(''); setActionError('') } else { void changeApplicationStatus(true, undefined, application) } }}>{application.isEnabled ? 'Disable' : 'Enable'}</button></div> : <span className="muted-cell">View only</span>}</td>
+              <td>{canManage ? <div className="application-actions"><button type="button" className="button button-secondary" onClick={(event) => { event.stopPropagation(); startEdit(application) }}>Edit</button><button type="button" className={`button ${application.isEnabled ? 'button-danger' : 'button-secondary'}`} onClick={(event) => { event.stopPropagation(); if (application.isEnabled) { setDisableApplication(application); setDisableReason(''); setActionError('') } else { void changeApplicationStatus(true, undefined, application) } }}>{application.isEnabled ? 'Disable' : 'Enable'}</button></div> : <span className="muted-cell">View only</span>}</td>
             </tr>)}</tbody></table></div>}
     </section>
     {canManage && editorOpen && <div className="application-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !isSaving) setEditorOpen(false) }}>
@@ -3207,6 +3207,7 @@ function ReportsPage({
   const [historyRetry, setHistoryRetry] = useState(0)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
+  const [historyError, setHistoryError] = useState('')
   const [success, setSuccess] = useState('')
   const reportNames: Record<ReportType, string> = {
     devices: 'Device inventory',
@@ -3224,17 +3225,24 @@ function ReportsPage({
     let cancelled = false
     if (isDemoMode) {
       setHistory([])
+      setHistoryError('')
       setLoading(false)
       setError('')
       return () => { cancelled = true }
     }
     setLoading(true)
     void getReportHistory(scope)
-      .then((items) => { if (!cancelled) { setHistory(items); setError('') } })
-      .catch(() => { if (!cancelled) setError("Couldn't load report history, try again.") })
+      .then((items) => { if (!cancelled) { setHistory(items); setHistoryError('') } })
+      .catch(() => { if (!cancelled) setHistoryError("Couldn't load report history, try again.") })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [scope.tenantId, scope.workspaceId, isDemoMode, historyRetry])
+
+  function retryReportHistory() {
+    setHistoryError('')
+    setLoading(true)
+    setHistoryRetry((value) => value + 1)
+  }
 
   async function createExport() {
     setExporting(true)
@@ -3271,16 +3279,16 @@ function ReportsPage({
         <label>To<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
       </div>
       {isDemoMode && <p className="report-inline-note">Live company data is needed to create reports.</p>}
-      {error && <div className="friendly-error" role="alert"><span>{error}</span><button type="button" onClick={() => setHistoryRetry((value) => value + 1)}>Try again</button></div>}
+      {error && <div className="friendly-error" role="alert"><span>{error}</span><button type="button" onClick={() => void createExport()}>Try again</button></div>}
       {success && <p className="report-success" role="status">{success}</p>}
       <div className="report-builder-actions">{canExport && <button type="button" className="button button-primary" onClick={() => void createExport()} disabled={isDemoMode || exporting}><Download size={15} />{exporting ? 'Preparing report…' : 'Create and download'}</button>}{!canExport && <span className="muted-cell">Reports are view only for your role.</span>}</div>
     </section>
     <section className="panel manager-panel">
-      <div className="panel-heading"><div><h2>Recent downloads</h2><p>Your latest report files for this workspace.</p></div><span className="source-chip">{history.length} saved</span></div>
+      <div className="panel-heading"><div><h2>Recent downloads</h2><p>Your latest report files for this workspace.</p></div>{!loading && !historyError && <span className="source-chip">{history.length} saved</span>}</div>
       {loading
         ? <div className="report-history-skeleton" role="status" aria-label="Loading report history"><span /><span /><span /></div>
-        : error
-          ? <div className="friendly-error" role="alert"><span>{error}</span><button type="button" onClick={() => setHistoryRetry((value) => value + 1)}>Try again</button></div>
+        : historyError
+          ? <div className="friendly-error" role="alert"><span>{historyError}</span><button type="button" onClick={retryReportHistory}>Try again</button></div>
           : history.length === 0
             ? <p className="manager-empty">No reports downloaded yet.</p>
             : <div className="report-history-list">{history.map((item) => <article key={item.id}><FileClock size={17} /><div><strong>{reportNames[item.reportType]}</strong><small>{item.rowCount} rows · {item.format.toUpperCase()} · {item.requestedBy}</small><small>{formatFullDateTime(item.generatedAt)} · {item.fileName}</small></div><span className="report-correlation" title={item.correlationId}>{item.correlationId}</span></article>)}</div>}
@@ -3792,7 +3800,9 @@ function IdentityRolesPage({
     {!canManageUsers && <p className="settings-readonly">{isReadOnly ? 'Built-in sample data is read-only. Reconnect to manage user accounts.' : 'Only a system administrator can manage user accounts.'}</p>}
     {canManageUsers && <>
       {error && <p className="inline-error" role="alert">{error}<button type="button" className="button button-secondary" onClick={() => void reloadUsers()}>Try again</button></p>}
-      {loading ? <div className="loading-state" role="status">Loading users…</div> : users.length === 0
+      {loading ? <div className="loading-state" role="status">Loading users…</div> : error && users.length === 0
+        ? null
+        : users.length === 0
         ? <p className="empty-state">No user accounts found.</p>
         : <section className="panel identity-user-list">
           <div className="panel-heading"><div><h2>People with portal access</h2><p>Changes take effect on the next sign-in.</p></div></div>
@@ -4529,7 +4539,9 @@ function TrackingPolicyPage({
 
   return <>
     <PageHeading eyebrow="Governance" title="Tracking policy" description="Set activity windows and retention for device-usage signals.">
-      <span className="scope-pill"><strong>{tenant}</strong><i />{workspace}</span>
+      <span className="scope-pill" aria-label="Current scope">
+        <span>Company</span><strong>{tenant}</strong><span aria-hidden="true">·</span><span>Workspace</span><strong>{workspace}</strong>
+      </span>
     </PageHeading>
     {isLoading
       ? <div className="loading-state" role="status">Loading tracking policy…</div>
@@ -4559,12 +4571,13 @@ function TrackingPolicyPage({
                   <small>Retention does not change device enrollment records.</small>
                 </label>
               </div>
-              <label className="settings-field tracking-policy-reason">Reason for change
+              <label className="settings-field tracking-policy-reason"><span>Reason for change <strong>(required)</strong></span>
                 <textarea required minLength={12} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain why this workspace policy is changing." />
+                <small>Enter at least 12 characters. This reason is recorded in the audit log.</small>
               </label>
               <div className="tracking-policy-footer">
                 <span className="settings-readonly">Last updated: {formatFullDateTime(policy.updatedAt)} · Times stored in UTC</span>
-                <button className="button button-primary" type="submit" disabled={isSaving || !reason.trim()}>{isSaving ? 'Saving…' : 'Save tracking policy'}</button>
+                <button className="button button-primary" type="submit" disabled={isSaving || reason.trim().length < 12}>{isSaving ? 'Saving…' : 'Save tracking policy'}</button>
               </div>
             </form>
           </section>
@@ -4791,6 +4804,7 @@ function RemoteCommandsPage({
   const [history, setHistory] = useState<RemoteCommandResponse[]>([])
   const [historyLoading, setHistoryLoading] = useState(true)
   const [historyError, setHistoryError] = useState('')
+  const [historyRetryCount, setHistoryRetryCount] = useState(0)
   const [historyStatus, setHistoryStatus] = useState('All')
   const [historyDateRange, setHistoryDateRange] = useState('30 days')
   const [approvalCommandId, setApprovalCommandId] = useState('')
@@ -4856,7 +4870,13 @@ function RemoteCommandsPage({
       cancelled = true
       window.clearInterval(refresh)
     }
-  }, [scope, historyStatus, historyDateRange])
+  }, [scope, historyStatus, historyDateRange, historyRetryCount])
+
+  function retryHistory() {
+    setHistoryLoading(true)
+    setHistoryError('')
+    setHistoryRetryCount((count) => count + 1)
+  }
 
   async function sendCommand() {
     if (!selectedDevice || !supportedCommands.includes(command)) return
@@ -4962,12 +4982,14 @@ function RemoteCommandsPage({
         <label className="filter-select"><ListFilter size={15} /><select value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value)} aria-label="Filter commands by status">{['All', 'Requested', 'Sent to provider', 'Acknowledged', 'Completed', 'Failed'].map((status) => <option key={status}>{status}</option>)}</select><ChevronDown size={14} /></label>
         <label className="filter-select"><Clock3 size={15} /><select value={historyDateRange} onChange={(event) => setHistoryDateRange(event.target.value)} aria-label="Filter commands by date range"><option>Today</option><option>7 days</option><option>30 days</option><option>All time</option></select><ChevronDown size={14} /></label>
       </div>
-      {historyError && <div className="friendly-error" role="alert"><span>{historyError}</span><button type="button" onClick={() => setHistoryError('')}>Dismiss</button></div>}
+      {historyError && <div className="friendly-error" role="alert"><span>{historyError}</span><button type="button" onClick={retryHistory}>Try again</button></div>}
       {approvalError && <p className="friendly-inline-error" role="alert">{approvalError}</p>}
       {approvalCommandId && <div className="remote-approval-box"><label className="manager-field"><span>Reason for second approval</span><textarea value={approvalReason} onChange={(event) => setApprovalReason(event.target.value)} maxLength={500} /></label><button type="button" className="button button-primary" onClick={() => void approveCommand(approvalCommandId)} disabled={approving}>{approving ? 'Approving…' : 'Approve and send'}</button></div>}
       {historyLoading && history.length === 0
         ? <div className="command-history-skeleton" role="status" aria-label="Loading command history"><span /><span /><span /></div>
-        : history.length === 0
+        : historyError
+          ? null
+          : history.length === 0
           ? <p className="executive-empty">No commands have been sent yet.</p>
           : <div className="command-history-table-wrap"><table className="command-history-table">
             <thead><tr><th>Who requested it</th><th>Device</th><th>Command</th><th>Reason</th><th>Status</th><th>Time</th><th>Provider operation</th>{history.some((item) => item.canApprove) && <th>Action</th>}</tr></thead>
@@ -5389,7 +5411,7 @@ function DevicesPage({ devices, isDemoMode, canManage, initialFilter, isLoading,
                 <table className="inventory-table">
                   <thead><tr>
                     <th>{canManage && <input type="checkbox" aria-label="Select all visible devices" checked={selectedVisible} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...filtered.map((device) => device.recordId)])] : current.filter((id) => !filtered.some((device) => device.recordId === id)))} />}</th>
-                    <th>Device name</th><th>Assigned user</th><th>Workspace</th><th>Ownership</th><th>Approval</th><th>Compliance</th><th>Last MDM sync</th><th>Last PWA activity</th><th>Last observed IP</th><th>Actions</th>
+                    <th>Device name</th><th>Assigned user</th><th>Approval</th><th>Compliance</th><th>Last MDM sync</th><th>Last PWA activity</th><th>Actions</th>
                   </tr></thead>
                   <tbody>{filtered.map((device) => {
                     const pwaSignal = latestPwaSignal(device)
@@ -5397,11 +5419,9 @@ function DevicesPage({ devices, isDemoMode, canManage, initialFilter, isLoading,
                       <td>{canManage && <input type="checkbox" aria-label={`Select ${device.id}`} checked={selectedIds.includes(device.recordId)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, device.recordId] : current.filter((id) => id !== device.recordId))} />}</td>
                       <td><div className="inventory-device-name"><DeviceGlyph kind={device.kind} /><span><strong>{device.name}</strong><small>{[device.platform, device.hardwareModel && device.hardwareModel !== device.name ? device.hardwareModel : '', device.id].filter(Boolean).join(' · ')}</small></span></div></td>
                       <td><strong>{device.owner}</strong><small className="inventory-cell-subtle">{device.email}</small></td>
-                      <td>{device.workspace}</td><td>{device.ownership}</td>
                       <td><ApprovalPill state={device.approval} /></td><td><CompliancePill state={device.compliance} /></td>
                       <td><strong>{formatInventoryRelativeTime(device.lastMdmSyncAt) ?? 'Not recorded'}</strong><small className="inventory-cell-subtle">{device.lastMdmSyncAt ? `${device.signals.find((signal) => signal.label === 'MDM cloud sync')?.source || device.mdmProvider} · MDM sync` : 'MDM sync'}</small></td>
                       <td><strong>{formatInventoryRelativeTime(pwaSignal?.occurredAt ?? null) ?? 'Not recorded'}</strong><small className="inventory-cell-subtle">{pwaSignal ? `App activity · ${pwaSignal.source}` : 'App activity'}</small></td>
-                      <td><span className="inventory-masked-ip">{device.maskedLastObservedIp ?? 'Not recorded'}</span>{permissions.revealIp && <button type="button" className="text-link">Reveal</button>}</td>
                       <td><div className="inventory-row-actions">
                         <button type="button" onClick={() => onOpenDevice(device)}>Details</button>
                         <button type="button" onClick={() => onOpenActivity(device)}>Activity</button>
@@ -5552,7 +5572,7 @@ function DeviceDetail({ device, tenant, workspace, canManage, onBack, onOpenActi
         const freshness = !Number.isFinite(signalAge) ? 'Unknown' : signalAge <= 60 * 60_000 ? 'Fresh' : signalAge <= 24 * 60 * 60_000 ? 'Recent' : 'Stale'
         return <article className={`signal-card ${index === 6 ? 'signal-logout' : ''}`} key={signal.label} title={signal.note ? `${signal.source}: ${signal.note}` : `${friendlySignalTitle(signal.label)} reported by ${signal.source}.`}><div className="signal-card-head"><span className="signal-icon"><Icon size={16} /></span><span className="signal-index">0{index + 1}</span></div><h3>{friendlySignalTitle(signal.label)}</h3><strong className={signal.value ? '' : 'signal-null'}>{signal.occurredAt ? formatFullDateTime(signal.occurredAt) : 'Not recorded'}</strong><div className="signal-source"><span>Source</span><span>{signal.source || 'Source unavailable'}</span></div><small className="signal-note">Freshness: {freshness}{signal.value ? ` · ${signal.value}` : ''}</small></article>
       })}</div></div>}
-      {tab === 'overview' && <div className="overview-content"><div className="section-title-row"><div><h2>Device overview</h2><p>Ownership and setup details reported by Microsoft Intune.</p></div><span className="source-chip"><MonitorCog size={14} /> Microsoft Intune</span></div><div className="overview-grid"><InfoField label="Device ID" value={device.id} /><InfoField label="Intune device ID" value={device.intuneId} /><InfoField label="Assigned owner" value={device.owner} /><InfoField label="Platform" value={`${device.platform} ${device.version}`} /><InfoField label="Serial number (masked)" value={device.serial} /><InfoField label="Enrollment date" value={device.enrolled} /><InfoField label="Workspace" value={device.workspace} /><InfoField label="Device manager" value="Microsoft Intune" /></div></div>}
+      {tab === 'overview' && <div className="overview-content"><div className="section-title-row"><div><h2>Device overview</h2><p>Ownership and setup details reported by Microsoft Intune.</p></div><span className="source-chip"><MonitorCog size={14} /> Microsoft Intune</span></div><div className="overview-grid"><InfoField label="Device ID" value={device.id} /><InfoField label="Intune device ID" value={device.intuneId} /><InfoField label="Assigned owner" value={device.owner} /><InfoField label="Platform" value={`${device.platform} ${device.version}`} /><InfoField label="Ownership" value={device.ownership} /><InfoField label="Serial number (masked)" value={device.serial} /><InfoField label="Enrollment date" value={device.enrolled} /><InfoField label="Workspace" value={device.workspace} /><InfoField label="Device manager" value="Microsoft Intune" /></div></div>}
       {tab === 'identifiers' && <div className="overview-content"><div className="section-title-row"><div><h2>Identifiers</h2><p>Sensitive identifiers are masked in the console.</p></div><span className="source-chip" title="Device identifiers are protected when stored."><Fingerprint size={14} /> Protected identifiers</span></div><div className="overview-grid"><InfoField label="Device ID" value={device.id} /><InfoField label="Intune device ID" value={device.intuneId} /><InfoField label="Serial number" value={device.serial} /><InfoField label="Physical MAC address" value="Not available in this portal" /></div><div className="signal-disclaimer"><LockKeyhole size={15} /><span>Some device details come from Microsoft Intune. This portal can’t read a device’s physical MAC address or directly control its operating system.</span></div></div>}
       {tab === 'applications' && <div className="overview-content"><div className="section-title-row"><div><h2>Applications</h2><p>Registered work applications enabled for this workspace.</p></div></div>
         {tabError && <div className="friendly-error" role="alert"><span>{tabError}</span><button type="button" onClick={() => setTabRetry((count) => count + 1)}>Try again</button></div>}
