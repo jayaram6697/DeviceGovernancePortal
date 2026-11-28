@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useEffect, useMemo, useRef, useState } from 'react'
+import type { ErrorInfo, ReactNode } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -36,18 +37,42 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { acknowledgeAllWorkspaceAlerts, acknowledgeWorkspaceAlert, approveRemoteCommand, connectMdmProvider, createManagedWorkspace, createPortalUser, createSamplePortalSession, createWorkApplication, downloadAuditExport, evaluatePwaAccess, exportWorkspaceReport, getAccessPolicy, getApiScope, getAuditIntegrity, getAuditRecords, getCompliancePolicy, getDashboardMetrics, getDevice, getDeviceActivity, getDeviceRemoteCommands, getDevices, getManagedWorkspaces, getMdmIntegrations, getMdmSyncHistory, getPortalSettings, getPortalUsers, getRemoteCommands, getReportHistory, getWorkApplicationActivity, getWorkApplications, getWorkspaceAlerts, registerWorkspaceScopes, requestDeviceRemediation, setWorkApplicationEnabled, signOutPortalUser, submitDeviceDecision, submitDeviceLifecycleAction, submitRemoteCommand, syncMdmProvider, updateAccessPolicy, updateManagedWorkspace, updateMdmSchedule, updatePortalSettings, updatePortalUser, updateWorkApplication } from './api'
-import type { AccessEvaluationResponse, ApiAuditRecord, ApiDeviceActivityEvent, ApiDeviceRecord, ApiWorkApplication, ApiWorkApplicationActivity, AccessPolicyResponse, ApprovalDecisionOptions, AuditExportFilters, AuditIntegrity, CompliancePolicy, DashboardMetrics, ManagedWorkspace, MdmIntegrations, MdmProvider, MdmProviderId, MdmSyncHistoryItem, PortalSettings, PortalUser, RemoteCommand, RemoteCommandResponse, ReportExportHistory, ReportFilters, ReportType, WorkspaceAlert, WorkApplicationInput } from './api'
+import { acknowledgeAllWorkspaceAlerts, acknowledgeWorkspaceAlert, approveRemoteCommand, connectMdmProvider, createManagedWorkspace, createPortalUser, createSamplePortalSession, createWorkApplication, downloadAuditExport, evaluatePwaAccess, exportWorkspaceReport, getAccessPolicy, getApiScope, getAuditIntegrity, getAuditRecords, getCompliancePolicy, getDashboardMetrics, getDevice, getDeviceActivity, getDeviceRemoteCommands, getDevices, getInactiveDevices, getManagedWorkspaces, getMdmIntegrations, getMdmSyncHistory, getPortalSettings, getPortalUsers, getRemoteCommands, getReportHistory, getTrackingPolicy, getWorkApplicationActivity, getWorkApplications, getWorkspaceAlerts, registerWorkspaceScopes, requestDeviceRemediation, setWorkApplicationEnabled, signOutPortalUser, submitDeviceDecision, submitDeviceLifecycleAction, submitRemoteCommand, syncMdmProvider, updateAccessPolicy, updateManagedWorkspace, updateMdmSchedule, updatePortalSettings, updatePortalUser, updateTrackingPolicy, updateWorkApplication } from './api'
+import type { AccessEvaluationResponse, ApiAuditRecord, ApiDeviceActivityEvent, ApiDeviceRecord, ApiWorkApplication, ApiWorkApplicationActivity, AccessPolicyResponse, ApprovalDecisionOptions, AuditExportFilters, AuditIntegrity, CompliancePolicy, DashboardMetrics, InactiveDevice, ManagedWorkspace, MdmIntegrations, MdmProvider, MdmProviderId, MdmSyncHistoryItem, PortalSettings, PortalUser, RemoteCommand, RemoteCommandResponse, ReportExportHistory, ReportFilters, ReportType, TrackingPolicy, WorkspaceAlert, WorkApplicationInput } from './api'
 
 let configuredTimeZoneId = 'UTC'
 
 type ApprovalState = 'Pending' | 'Approved' | 'Rejected' | 'Suspended' | 'Revoked'
 type ComplianceState = 'Compliant' | 'Non-compliant' | 'Stale' | 'Unknown'
-type Screen = 'dashboard' | 'devices' | 'approvals' | 'approvalReview' | 'compliance' | 'applications' | 'intune' | 'signals' | 'audit' | 'alerts' | 'reports' | 'settings' | 'identity' | 'scope' | 'access' | 'commands' | 'detail'
-type DeviceInventoryFilter = 'all' | 'pending' | 'review' | 'ready' | 'approved' | 'noncompliant' | 'suspended' | 'revoked' | 'retired'
+type Screen = 'dashboard' | 'devices' | 'approvals' | 'approvalReview' | 'compliance' | 'applications' | 'intune' | 'signals' | 'tracking' | 'audit' | 'alerts' | 'reports' | 'settings' | 'identity' | 'scope' | 'access' | 'commands' | 'detail'
+type DeviceInventoryFilter = 'all' | 'pending' | 'review' | 'ready' | 'approved' | 'noncompliant' | 'suspended' | 'revoked' | 'retired' | ActivityClass
 type DeviceKind = 'Laptop' | 'Phone' | 'Tablet' | 'Desktop'
 type DemoWorkspace = 'Engineering' | 'Operations UAE' | 'Field Logistics'
 type ActivityClass = 'activeToday' | 'recentlyActive' | 'inactive' | 'dormant' | 'neverUsed' | 'unknown'
+
+class ModuleErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('A module failed to render.', error, errorInfo)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <section className="module-render-error" role="alert">
+        <h2>This page couldn’t load.</h2>
+        <p>Reload the page and try again.</p>
+        <button type="button" className="button button-secondary" onClick={() => window.location.reload()}>Reload page</button>
+      </section>
+    }
+
+    return this.props.children
+  }
+}
 
 const screenPaths: Record<Screen, string> = {
   dashboard: '/dashboard',
@@ -58,6 +83,7 @@ const screenPaths: Record<Screen, string> = {
   applications: '/applications',
   intune: '/integrations',
   signals: '/activity',
+  tracking: '/tracking',
   audit: '/audit',
   alerts: '/alerts',
   reports: '/reports',
@@ -89,6 +115,7 @@ function resolveRoute(pathname: string): { screen: Screen; deviceId?: string; pa
     '/tenant-workspaces': 'scope',
     '/users-roles': 'identity',
     '/application-registry': 'applications',
+    '/tracking-policy': 'tracking',
   }
   const screen = (legacyPaths[cleanPath]
     ?? Object.entries(screenPaths).find(([, path]) => path === cleanPath)?.[0]
@@ -801,45 +828,29 @@ function downloadDemoAuditExport(events: AuditEvent[], format: 'csv' | 'json') {
 
 const navSections: { title: string; links: { label: string; screen: Screen; icon: LucideIcon; badge?: 'pending' | 'alerts' }[] }[] = [
   {
-    title: 'Overview',
+    title: 'Workspace',
     links: [
       { label: 'Dashboard', screen: 'dashboard', icon: ShieldCheck },
-    ],
-  },
-  {
-    title: 'Device governance',
-    links: [
-      { label: 'Device inventory', screen: 'devices', icon: Smartphone },
+      { label: 'Devices', screen: 'devices', icon: Smartphone },
       { label: 'Approvals', screen: 'approvals', icon: CheckCircle2, badge: 'pending' },
       { label: 'Compliance', screen: 'compliance', icon: ShieldAlert },
-      { label: 'Device activity', screen: 'signals', icon: Activity },
-    ],
-  },
-  {
-    title: 'Application security',
-    links: [
       { label: 'Applications', screen: 'applications', icon: Package },
-      { label: 'PWA Access Control', screen: 'access', icon: ShieldCheck },
-      { label: 'Remote Commands', screen: 'commands', icon: LockKeyhole },
-    ],
-  },
-  {
-    title: 'Operations',
-    links: [
       { label: 'MDM Integrations', screen: 'intune', icon: RefreshCw },
-      { label: 'Audit log', screen: 'audit', icon: FileClock },
+      { label: 'Tracking', screen: 'tracking', icon: Activity },
+      { label: 'Audit', screen: 'audit', icon: FileClock },
       { label: 'Alerts', screen: 'alerts', icon: Bell, badge: 'alerts' },
       { label: 'Reports', screen: 'reports', icon: Download },
-    ],
-  },
-  {
-    title: 'Administration',
-    links: [
-      { label: 'Tenant & Workspace', screen: 'scope', icon: Users },
-      { label: 'Users & Roles', screen: 'identity', icon: Fingerprint },
       { label: 'Settings', screen: 'settings', icon: MonitorCog },
     ],
   },
+]
+
+const additionalModuleLinks: { label: string; screen: Screen; icon: LucideIcon }[] = [
+  { label: 'Device activity', screen: 'signals', icon: Activity },
+  { label: 'PWA Access Control', screen: 'access', icon: ShieldCheck },
+  { label: 'Remote Commands', screen: 'commands', icon: LockKeyhole },
+  { label: 'Tenant & Workspace', screen: 'scope', icon: Users },
+  { label: 'Users & Roles', screen: 'identity', icon: Fingerprint },
 ]
 
 type StatusTone = 'pending' | 'approved' | 'rejected' | 'compliant' | 'noncompliant' | 'stale' | 'success' | 'denied' | 'review'
@@ -961,6 +972,7 @@ function App() {
   const [userRole, setUserRole] = useState<PortalUser['role']>(() =>
     sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'SystemAdmin' : 'Auditor')
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true)
   const [isHelpOpen, setIsHelpOpen] = useState(false)
@@ -1307,6 +1319,7 @@ function App() {
     applications: 'Applications',
     intune: 'MDM Integrations',
     signals: 'Device activity',
+    tracking: 'Tracking',
     audit: 'Audit log',
     alerts: 'Alerts',
     reports: 'Reports',
@@ -1318,13 +1331,14 @@ function App() {
     detail: 'Device details',
   }
   const searchTerm = searchQuery.trim().toLowerCase()
+  const allModuleLinks = [...navSections.flatMap(({ links }) => links), ...additionalModuleLinks]
   const matchingModules = searchTerm
-    ? navSections.flatMap(({ links }) => links).filter(({ label, screen: target }) =>
+    ? allModuleLinks.filter(({ label, screen: target }) =>
       `${label} ${screenTitle[target]}`.toLowerCase().includes(searchTerm))
     : []
   const matchingDevices = searchTerm
     ? devices.filter((device) =>
-      `${device.name} ${device.owner} ${device.email} ${device.id} ${device.platform} ${device.version} ${device.workspace}`.toLowerCase().includes(searchTerm))
+      `${device.name} ${device.owner} ${device.email} ${device.id} ${device.intuneId} ${device.platform} ${device.version} ${device.workspace}`.toLowerCase().includes(searchTerm))
     : []
   const matchingAuditEvents = searchTerm
     ? audit.filter((event) =>
@@ -1681,11 +1695,6 @@ function App() {
   }
 
   function navigate(next: Screen, deviceFilter: DeviceInventoryFilter = 'all', deviceId?: string) {
-    if (isBuiltInSampleMode && !['dashboard', 'devices', 'approvals', 'compliance', 'signals', 'audit', 'alerts'].includes(next)) {
-      setNotice('This sample view is read-only. Live data is available when the server is running.')
-      window.setTimeout(() => setNotice(''), 4000)
-      return
-    }
     if (next === 'devices') setDeviceInventoryFilter(deviceFilter)
     const routeDeviceId = next === 'signals' ? deviceId : deviceId ?? selectedDeviceId
     const nextPath = screenPath(next, routeDeviceId)
@@ -1699,6 +1708,7 @@ function App() {
     setScreen(next)
     setApprovalRouteDeviceId(next === 'approvalReview' ? deviceId ?? '' : '')
     setMobileNavOpen(false)
+    setAdminMenuOpen(false)
   }
 
   function openNotification(notification: PortalNotification) {
@@ -1846,7 +1856,7 @@ function App() {
           <div><span className="brand-name">GateLogiq</span><span className="brand-product">DEVICE GOVERNANCE</span></div>
           <button className="icon-button mobile-close" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}><X size={18} /></button>
         </div>
-        {screen !== 'scope' && <>
+        <>
           <div className="tenant-switcher">
             <span className="tenant-avatar">{tenant === 'Northwind Health' ? 'NH' : tenant === 'Contoso Group' ? 'CG' : 'AC'}</span>
             <label className="select-stack"><span>Tenant</span><select value={tenant} onChange={(event) => switchTenant(event.target.value)} aria-label="Tenant">
@@ -1868,12 +1878,15 @@ function App() {
                   ]).filter((item) => item.isEnabled || item.name === workspace).map(({ name }) => <option key={name}>{name}</option>)}
             </select><ChevronDown size={14} /></label>
           </div>
-        </>}
+        </>
         <nav className="primary-nav" aria-label="Primary navigation">
           {navSections.map((section) => <div className="nav-group" key={section.title}>
             <div className="nav-heading">{section.title}</div>
-            {section.links.filter(({ screen: target }) => target !== 'identity' || userRole === 'SystemAdmin').map(({ label, screen: target, icon: Icon, badge }) => {
-              const isActive = target === screen || (screen === 'detail' && target === 'devices') || (screen === 'approvalReview' && target === 'approvals')
+            {section.links.map(({ label, screen: target, icon: Icon, badge }) => {
+              const isActive = target === screen
+                || (screen === 'detail' && target === 'devices')
+                || (screen === 'approvalReview' && target === 'approvals')
+                || (screen === 'signals' && target === 'tracking')
               return <button
                 className={`nav-link ${isActive ? 'nav-active' : ''}`}
                 key={label}
@@ -1913,7 +1926,7 @@ function App() {
       <div className="main-column">
         <header className="topbar">
           <button className="icon-button mobile-menu" aria-label="Open navigation" title="Open the module menu" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button>
-          <div className="breadcrumb"><span>{tenant}</span><ChevronRight size={14} /><strong>{screenTitle[screen]}</strong></div>
+          <div className="breadcrumb"><span>{tenant}</span><span className="scope-workspace">{visibleWorkspace}</span><span className="environment-tag">DEV</span><ChevronRight size={14} /><strong>{screenTitle[screen]}</strong></div>
           <div className="topbar-actions">
             <button className="global-search" type="button" onClick={() => { setSearchQuery(''); setIsSearchOpen(true) }} aria-label="Search devices, users, and modules" title="Search devices, people, modules, and audit activity in this workspace."><Search size={16} /><span>Search anything</span></button>
             <button
@@ -1966,10 +1979,21 @@ function App() {
                 </div>
               </section>}
             </div>
-            <div className="topbar-account"><span className="profile-avatar">IT</span><button className="sign-out-button" aria-label="Sign Out" onClick={signOut}><LogOut size={14} /><span>Sign Out</span></button></div>
+            <div className="topbar-admin">
+              <button type="button" className="admin-menu-trigger" aria-haspopup="menu" aria-expanded={adminMenuOpen} onClick={() => setAdminMenuOpen((open) => !open)}>
+                <span className="profile-avatar">IT</span><span>Admin</span><ChevronDown size={14} />
+              </button>
+              {adminMenuOpen && <div className="admin-menu" role="menu" aria-label="Administration">
+                {additionalModuleLinks.filter(({ screen: target }) => target !== 'signals' && (target !== 'identity' || userRole === 'SystemAdmin')).map(({ label, screen: target, icon: Icon }) =>
+                  <button type="button" role="menuitem" key={target} onClick={() => navigate(target)}><Icon size={15} /><span>{label}</span></button>)}
+                <button type="button" role="menuitem" onClick={() => navigate('signals')}><Activity size={15} /><span>Device activity</span></button>
+                <button type="button" role="menuitem" onClick={() => { setAdminMenuOpen(false); signOut() }}><LogOut size={15} /><span>Sign out</span></button>
+              </div>}
+            </div>
           </div>
         </header>
 
+        <ModuleErrorBoundary key={screen}>
         <main className="page-content">
           {isBuiltInSampleMode
             ? <div className="connection-banner connection-banner-demo" role="status">
@@ -2033,6 +2057,7 @@ function App() {
             userRole={userRole}
             workspaces={managedWorkspaces}
             currentUserId={userId}
+            isReadOnly={isBuiltInSampleMode}
           />}
           {screen === 'scope' && <WorkspaceTenantsPage
             tenant={tenant}
@@ -2105,6 +2130,7 @@ function App() {
             }}
             onRetry={() => setReloadToken((current) => current + 1)}
           />}
+          {screen === 'tracking' && <TrackingPolicyPage devices={devices} tenant={tenant} workspace={visibleWorkspace} isDemoMode={isDemoMode} />}
           {screen === 'commands' && <RemoteCommandsPage
             devices={devices}
             tenant={tenant}
@@ -2129,6 +2155,7 @@ function App() {
             }}
           />}
         </main>
+        </ModuleErrorBoundary>
         <footer className="page-footer"><span>GateLogiq Device Governance</span><span>Company: {tenant} <i /> Workspace: {visibleWorkspace}</span></footer>
       </div>
 
@@ -2384,6 +2411,7 @@ const moduleSummaries: Record<Screen, string> = {
   applications: 'See the work apps and workspaces listed in this portal.',
   intune: 'Check when device information was last updated.',
   signals: 'Review device check-ins, sign-ins, and work-app activity.',
+  tracking: 'Review device activity signals and tracking policy.',
   audit: 'See who did what, when, and why; export the records.',
   alerts: 'Find items that may need follow-up.',
   reports: 'Download the device list and activity records for this workspace.',
@@ -2595,13 +2623,13 @@ function DashboardPage({
       </div>
       <div className="dashboard-activity-grid">
         {activityCards.map(({ label, key, description }) => (
-          <article className="dashboard-activity-card" key={key} aria-busy={isLoading}>
+          <button type="button" className="dashboard-activity-card" key={key} aria-busy={isLoading} disabled={isLoading || hasError} onClick={() => onNavigate('devices', key)} title={`Show devices classified as ${label.toLowerCase()}.`}>
             <span>{label}</span>
             <strong>{isLoading ? <span className="dashboard-inline-skeleton dashboard-inline-value" aria-hidden="true" /> : hasError ? '—' : activityCounts[key]}</strong>
             <small>{isLoading
               ? <span className="dashboard-inline-skeleton dashboard-inline-description" aria-hidden="true" />
               : hasError ? 'Couldn’t load, try again' : devices.length === 0 ? 'No devices yet.' : description}</small>
-          </article>
+          </button>
         ))}
       </div>
     </section>
@@ -3649,6 +3677,7 @@ function IdentityRolesPage({
   userRole,
   workspaces,
   currentUserId,
+  isReadOnly,
 }: {
   email: string
   tenant: string
@@ -3656,6 +3685,7 @@ function IdentityRolesPage({
   userRole: PortalUser['role']
   workspaces: ManagedWorkspace[]
   currentUserId: string
+  isReadOnly: boolean
 }) {
   const [users, setUsers] = useState<PortalUser[]>([])
   const [loading, setLoading] = useState(true)
@@ -3668,7 +3698,7 @@ function IdentityRolesPage({
   const [newRole, setNewRole] = useState<'WorkspaceAdmin' | 'Auditor'>('WorkspaceAdmin')
   const [newWorkspaceIds, setNewWorkspaceIds] = useState<string[]>([])
   const scope = useMemo(() => getApiScope(tenant, workspace), [tenant, workspace])
-  const canManageUsers = userRole === 'SystemAdmin'
+  const canManageUsers = userRole === 'SystemAdmin' && !isReadOnly
 
   const reloadUsers = async () => {
     if (!canManageUsers) {
@@ -3755,7 +3785,7 @@ function IdentityRolesPage({
         <div><span>Account status</span><strong>Active</strong></div>
       </div>
     </section>
-    {!canManageUsers && <p className="settings-readonly">Only a system administrator can manage user accounts.</p>}
+    {!canManageUsers && <p className="settings-readonly">{isReadOnly ? 'Built-in sample data is read-only. Reconnect to manage user accounts.' : 'Only a system administrator can manage user accounts.'}</p>}
     {canManageUsers && <>
       {error && <p className="inline-error" role="alert">{error}<button type="button" className="button button-secondary" onClick={() => void reloadUsers()}>Try again</button></p>}
       {loading ? <div className="loading-state" role="status">Loading users…</div> : users.length === 0
@@ -4389,6 +4419,168 @@ function createDemoDeviceActivity(device: Device, audit: AuditEvent[]): ApiDevic
       }
     })
   return [...signalEvents, ...auditEvents].sort((left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime())
+}
+
+function TrackingPolicyPage({
+  devices,
+  tenant,
+  workspace,
+  isDemoMode,
+}: {
+  devices: Device[]
+  tenant: string
+  workspace: string
+  isDemoMode: boolean
+}) {
+  const [policy, setPolicy] = useState<TrackingPolicy | null>(null)
+  const [inactiveDevices, setInactiveDevices] = useState<InactiveDevice[]>([])
+  const [reason, setReason] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [saveMessage, setSaveMessage] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    setIsLoading(true)
+    setError('')
+    if (isDemoMode) {
+      const demoPolicy: TrackingPolicy = {
+        tenantId: 'demo-tenant',
+        workspaceId: workspace,
+        activeWithinHours: 24,
+        inactiveAfterDays: 7,
+        dormantAfterDays: 30,
+        retentionDays: 365,
+        updatedAt: new Date().toISOString(),
+      }
+      const demoInactive = devices
+        .map((device) => ({
+          deviceId: device.recordId,
+          displayId: device.id,
+          deviceName: device.name,
+          ownerDisplayName: device.owner,
+          approvalState: device.approval,
+          complianceState: device.compliance,
+          lastActivityAt: latestActivityAt(device),
+          activityClassification: activityClassLabel(classifyActivity(device)),
+          tenantId: demoPolicy.tenantId,
+          workspaceId: workspace,
+        }))
+        .filter((device) => ['Inactive', 'Dormant', 'Never used', 'Unknown'].includes(device.activityClassification))
+      setPolicy(demoPolicy)
+      setInactiveDevices(demoInactive)
+      setIsLoading(false)
+      return () => { cancelled = true }
+    }
+
+    try {
+      const scope = getApiScope(tenant, workspace)
+      void Promise.all([getTrackingPolicy(scope), getInactiveDevices(scope)])
+        .then(([nextPolicy, nextInactiveDevices]) => {
+          if (cancelled) return
+          setPolicy(nextPolicy)
+          setInactiveDevices(nextInactiveDevices)
+        })
+        .catch((requestError: unknown) => {
+          if (!cancelled) setError(requestError instanceof Error ? requestError.message : 'Couldn’t load tracking policy.')
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoading(false)
+        })
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Couldn’t load tracking policy.')
+      setIsLoading(false)
+    }
+    return () => { cancelled = true }
+  }, [devices, isDemoMode, tenant, workspace, retryCount])
+
+  async function savePolicy(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!policy || isSaving) return
+    setIsSaving(true)
+    setSaveMessage('')
+    setError('')
+    try {
+      const values = {
+        activeWithinHours: policy.activeWithinHours,
+        inactiveAfterDays: policy.inactiveAfterDays,
+        dormantAfterDays: policy.dormantAfterDays,
+        retentionDays: policy.retentionDays,
+        reason: reason.trim(),
+      }
+      const saved = isDemoMode
+        ? { ...policy, ...values, updatedAt: new Date().toISOString() }
+        : await updateTrackingPolicy(getApiScope(tenant, workspace), values)
+      setPolicy(saved)
+      setReason('')
+      setSaveMessage('Tracking policy saved for the selected workspace.')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Couldn’t save tracking policy.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return <>
+    <PageHeading eyebrow="Governance" title="Tracking policy" description="Set activity windows and retention for device-usage signals.">
+      <span className="scope-pill"><strong>{tenant}</strong><i />{workspace}</span>
+    </PageHeading>
+    {isLoading
+      ? <div className="loading-state" role="status">Loading tracking policy…</div>
+      : error && !policy
+        ? <section className="activity-error" role="alert"><p>Couldn’t load tracking policy: {error}</p><button className="button button-secondary" type="button" onClick={() => setRetryCount((count) => count + 1)}>Try again</button></section>
+        : policy && <>
+          {error && <div className="api-error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')}>Dismiss</button></div>}
+          {saveMessage && <div className="signal-disclaimer" role="status"><CheckCircle2 size={15} /><span>{saveMessage}</span></div>}
+          <section className="panel tracking-policy-panel" aria-labelledby="tracking-policy-heading">
+            <div className="panel-heading"><div><h2 id="tracking-policy-heading">Activity thresholds</h2><p>Activity means a recorded work-app sign-in, foreground event, protected API request, or session.</p></div></div>
+            <form className="tracking-policy-form" onSubmit={(event) => void savePolicy(event)}>
+              <div className="settings-number-grid">
+                <label className="settings-field">Active window
+                  <div><input type="number" min={1} max={24} required value={policy.activeWithinHours} onChange={(event) => setPolicy({ ...policy, activeWithinHours: Number(event.target.value) })} /><span>hours</span></div>
+                  <small>Classify activity within this window as active today.</small>
+                </label>
+                <label className="settings-field">Inactive after
+                  <div><input type="number" min={2} max={90} required value={policy.inactiveAfterDays} onChange={(event) => setPolicy({ ...policy, inactiveAfterDays: Number(event.target.value) })} /><span>days</span></div>
+                  <small>Older activity is classified as inactive.</small>
+                </label>
+                <label className="settings-field">Dormant after
+                  <div><input type="number" min={3} max={365} required value={policy.dormantAfterDays} onChange={(event) => setPolicy({ ...policy, dormantAfterDays: Number(event.target.value) })} /><span>days</span></div>
+                  <small>Older activity is classified as dormant.</small>
+                </label>
+                <label className="settings-field">Signal retention
+                  <div><input type="number" min={30} max={3650} required value={policy.retentionDays} onChange={(event) => setPolicy({ ...policy, retentionDays: Number(event.target.value) })} /><span>days</span></div>
+                  <small>Retention does not change device enrollment records.</small>
+                </label>
+              </div>
+              <label className="settings-field tracking-policy-reason">Reason for change
+                <textarea required minLength={12} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain why this workspace policy is changing." />
+              </label>
+              <div className="tracking-policy-footer">
+                <span className="settings-readonly">Last updated: {formatFullDateTime(policy.updatedAt)} · Times stored in UTC</span>
+                <button className="button button-primary" type="submit" disabled={isSaving || !reason.trim()}>{isSaving ? 'Saving…' : 'Save tracking policy'}</button>
+              </div>
+            </form>
+          </section>
+          <section className="panel tracking-inactive-panel" aria-labelledby="tracking-inactive-heading">
+            <div className="panel-heading"><div><h2 id="tracking-inactive-heading">Inactive and dormant devices</h2><p>Usage classification is separate from approval and compliance status.</p></div><span className="source-chip">{inactiveDevices.length} devices</span></div>
+            {inactiveDevices.length === 0
+              ? <div className="activity-empty" role="status">No inactive devices in {tenant} / {workspace}.</div>
+              : <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Device</th><th>User</th><th>Activity</th><th>Last used</th><th>Approval</th><th>Compliance</th></tr></thead><tbody>
+                {inactiveDevices.map((device) => <tr key={device.deviceId}>
+                  <td><strong>{device.deviceName}</strong><small>{device.displayId}</small></td>
+                  <td>{device.ownerDisplayName}</td>
+                  <td>{device.activityClassification}</td>
+                  <td>{device.lastActivityAt ? formatActivityTimestamp(device.lastActivityAt) : 'Not recorded'}</td>
+                  <td>{device.approvalState}</td>
+                  <td>{device.complianceState}</td>
+                </tr>)}
+              </tbody></table></div>}
+          </section>
+        </>}
+  </>
 }
 
 function SignalsPage({
@@ -5094,7 +5286,9 @@ function DevicesPage({ devices, isDemoMode, canManage, initialFilter, isLoading,
         || (quickFilter === 'noncompliant' && device.compliance === 'Non-compliant')
         || (quickFilter === 'suspended' && (device.lifecycleState === 'Suspended' || device.approval === 'Suspended'))
         || (quickFilter === 'revoked' && device.approval === 'Revoked')
-        || (quickFilter === 'retired' && device.lifecycleState === 'Retired'))
+        || (quickFilter === 'retired' && device.lifecycleState === 'Retired')
+        || (['activeToday', 'recentlyActive', 'inactive', 'dormant', 'neverUsed', 'unknown'].includes(quickFilter)
+          && classifyActivity(device) === quickFilter))
   })
   const activeFilterCount = [
     searchTerm,
@@ -5255,11 +5449,18 @@ function ApprovalPill({ state }: { state: ApprovalState }) {
 }
 
 function DeviceDetail({ device, tenant, workspace, canManage, onBack, onOpenActivity, onRemoteCommand }: { device: Device; tenant: string; workspace: string; canManage: boolean; onBack: () => void; onOpenActivity: (device: Device) => void; onRemoteCommand: (device: Device, command?: RemoteCommand) => void }) {
-  const [tab, setTab] = useState<'overview' | 'activity' | 'identifiers' | 'commands'>('activity')
+  type DetailTab = 'overview' | 'identifiers' | 'activity' | 'lastUsed' | 'applications' | 'network' | 'compliance' | 'commands' | 'audit'
+  const [tab, setTab] = useState<DetailTab>('overview')
   const [commands, setCommands] = useState<RemoteCommandResponse[]>([])
   const [commandsLoading, setCommandsLoading] = useState(false)
   const [commandsError, setCommandsError] = useState('')
   const [commandsRetry, setCommandsRetry] = useState(0)
+  const [activityEvents, setActivityEvents] = useState<ApiDeviceActivityEvent[]>([])
+  const [deviceApplications, setDeviceApplications] = useState<ApiWorkApplication[]>([])
+  const [deviceAudit, setDeviceAudit] = useState<ApiAuditRecord[]>([])
+  const [tabLoading, setTabLoading] = useState(false)
+  const [tabError, setTabError] = useState('')
+  const [tabRetry, setTabRetry] = useState(0)
 
   useEffect(() => {
     if (tab !== 'commands') return
@@ -5289,21 +5490,93 @@ function DeviceDetail({ device, tenant, workspace, canManage, onBack, onOpenActi
     }
   }, [tab, tenant, workspace, device.recordId, commandsRetry])
 
+  useEffect(() => {
+    if (tab !== 'activity' && tab !== 'applications' && tab !== 'audit') return
+    let cancelled = false
+    setTabLoading(true)
+    setTabError('')
+    const scope = getApiScope(tenant, workspace)
+    void (async () => {
+      try {
+        if (tab === 'activity') {
+          const response = await getDeviceActivity(scope, device.recordId, 0, 20)
+          if (!cancelled) setActivityEvents(response.events)
+        } else if (tab === 'applications') {
+          const records = await getWorkApplications(scope)
+          if (!cancelled) setDeviceApplications(records.filter((application) =>
+            application.allowedWorkspaces.includes(scope.workspaceId)))
+        } else {
+          const records = await getAuditRecords(scope)
+          if (!cancelled) setDeviceAudit(records.filter((record) => record.targetId === device.recordId))
+        }
+      } catch {
+        if (!cancelled) setTabError(`Couldn't load ${tab === 'audit' ? 'audit history' : tab === 'applications' ? 'applications' : 'activity'}, try again.`)
+      } finally {
+        if (!cancelled) setTabLoading(false)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [tab, tenant, workspace, device.recordId, tabRetry])
+
+  const tabs: { id: DetailTab; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'identifiers', label: 'Identifiers' },
+    { id: 'activity', label: 'Activity' },
+    { id: 'lastUsed', label: 'Last Used' },
+    { id: 'applications', label: 'Applications' },
+    { id: 'network', label: 'Network' },
+    { id: 'compliance', label: 'Compliance' },
+    { id: 'commands', label: 'Commands' },
+    { id: 'audit', label: 'Audit' },
+  ]
+
   return <>
     <button className="back-link" title="Return to the full device list." onClick={onBack}><ArrowLeft size={15} /> Back to device inventory</button>
     <div className="detail-title-row"><div className="detail-identity"><DeviceGlyph kind={device.kind} /><div><div className="eyebrow">DEVICE RECORD / {device.id}</div><h1>{device.name}</h1><p>{device.owner} <i /> {device.email}</p><p className="detail-purpose">Review this device’s status, activity, and identifiers.</p></div></div><div className="detail-header-actions"><button className="button button-secondary" title="View this device’s activity timeline." onClick={() => onOpenActivity(device)}><Activity size={15} />Activity</button>{canManage && <button className="button button-secondary" title="Choose Lock, Retire, or Wipe for this device." onClick={() => onRemoteCommand(device)}><MoreHorizontal size={16} /> Remote command <ChevronDown size={14} /></button>}</div></div>
     <section className="device-status-strip"><div className="device-status-intro"><span className="mini-label">DEVICE STATUS</span><span>Approval and security checks are separate.</span><span className={`lifecycle-pill lifecycle-${device.lifecycleState.toLowerCase()}`} title={lifecycleHelp(device.lifecycleState)}>{deviceStatusLabel(device.lifecycleState)}</span></div><div className="state-pair"><div title="Whether the access request was approved."><span className="mini-label">APPROVAL</span><ApprovalPill state={device.approval} /></div><div title="Whether the device meets company security rules."><span className="mini-label">SECURITY</span><CompliancePill state={device.compliance} /></div></div><div className="workspace-status"><span className="mini-label">WORKSPACE</span><strong title="The workspace this device belongs to."><span className="workspace-indicator" />{device.workspace}</strong></div></section>
-    <section className="panel detail-panel"><div className="detail-tabs" role="tablist" aria-label="Device information"><button role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'tab-active' : ''} title="See the device owner, setup, and workspace." onClick={() => setTab('overview')}>Overview</button><button role="tab" aria-selected={tab === 'activity'} className={tab === 'activity' ? 'tab-active' : ''} title="See the seven individual activity dates." onClick={() => setTab('activity')}>Activity dates <span className="tab-count">7</span></button><button role="tab" aria-selected={tab === 'identifiers'} className={tab === 'identifiers' ? 'tab-active' : ''} title="See the device IDs and masked serial number." onClick={() => setTab('identifiers')}>Identifiers</button><button role="tab" aria-selected={tab === 'commands'} className={tab === 'commands' ? 'tab-active' : ''} onClick={() => setTab('commands')}>Commands</button></div>
-      {tab === 'activity' && <div className="activity-content"><div className="section-title-row"><div><h2>Recent device activity</h2><p>Each date comes from a separate system. A missing date does not automatically mean something is wrong.</p></div><span className="freshness-label" title="These dates come from separate device activity sources."><span className="freshness-dot" />Activity dates</span></div><div className="signal-grid">{device.signals.map((signal, index) => {
+    <section className="panel detail-panel"><div className="detail-tabs" role="tablist" aria-label="Device information">{tabs.map(({ id, label }) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'tab-active' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
+      {tab === 'activity' && <div className="activity-content">
+        <div className="section-title-row"><div><h2>Recent activity</h2><p>Recorded events for this device in the selected workspace.</p></div><button type="button" className="button button-secondary" onClick={() => onOpenActivity(device)}>Open activity timeline</button></div>
+        {tabError && <div className="friendly-error" role="alert"><span>{tabError}</span><button type="button" onClick={() => setTabRetry((count) => count + 1)}>Try again</button></div>}
+        {tabLoading ? <div className="loading-state" role="status">Loading device activity…</div>
+          : !tabError && activityEvents.length === 0 ? <p className="executive-empty">No activity events are recorded for this device.</p>
+            : !tabError && <div className="activity-timeline-list">{activityEvents.map((event) => <article className="activity-event" key={event.id}><div className="activity-event-content"><strong>{event.name}</strong><span>{event.description}</span><time dateTime={event.occurredAt}>{formatFullDateTime(event.occurredAt)}</time><small>{event.source}</small></div></article>)}</div>}
+      </div>}
+      {tab === 'lastUsed' && <div className="activity-content"><div className="section-title-row"><div><h2>Last used signals</h2><p>Each timestamp shows its reporting source and freshness in your selected time zone.</p></div></div><div className="signal-grid">{device.signals.map((signal, index) => {
         const Icon = signal.icon
-        return <article className={`signal-card ${index === 6 ? 'signal-logout' : ''}`} key={signal.label} title={signal.note ? `${signal.source}: ${signal.note}` : `${friendlySignalTitle(signal.label)} reported by ${signal.source}.`}><div className="signal-card-head"><span className="signal-icon"><Icon size={16} /></span><span className="signal-index">0{index + 1}</span></div><h3>{friendlySignalTitle(signal.label)}</h3><strong className={signal.value ? '' : 'signal-null'}>{signal.value ?? 'Not recorded'}</strong><div className="signal-source"><span>Source</span><span>{signal.source}</span></div>{signal.note && signal.value && <small className="signal-note">{signal.note}</small>}</article>
-      })}</div><div className="signal-disclaimer"><Shield size={15} /><span>Hardware inventory and remote management data are provided by Intune. This browser-based app can’t read physical MAC addresses or directly control a device.</span></div></div>}
+        const signalAge = signal.occurredAt ? Date.now() - new Date(signal.occurredAt).getTime() : Number.POSITIVE_INFINITY
+        const freshness = !Number.isFinite(signalAge) ? 'Unknown' : signalAge <= 60 * 60_000 ? 'Fresh' : signalAge <= 24 * 60 * 60_000 ? 'Recent' : 'Stale'
+        return <article className={`signal-card ${index === 6 ? 'signal-logout' : ''}`} key={signal.label} title={signal.note ? `${signal.source}: ${signal.note}` : `${friendlySignalTitle(signal.label)} reported by ${signal.source}.`}><div className="signal-card-head"><span className="signal-icon"><Icon size={16} /></span><span className="signal-index">0{index + 1}</span></div><h3>{friendlySignalTitle(signal.label)}</h3><strong className={signal.value ? '' : 'signal-null'}>{signal.occurredAt ? formatFullDateTime(signal.occurredAt) : 'Not recorded'}</strong><div className="signal-source"><span>Source</span><span>{signal.source || 'Source unavailable'}</span></div><small className="signal-note">Freshness: {freshness}{signal.value ? ` · ${signal.value}` : ''}</small></article>
+      })}</div></div>}
       {tab === 'overview' && <div className="overview-content"><div className="section-title-row"><div><h2>Device overview</h2><p>Ownership and setup details reported by Microsoft Intune.</p></div><span className="source-chip"><MonitorCog size={14} /> Microsoft Intune</span></div><div className="overview-grid"><InfoField label="Device ID" value={device.id} /><InfoField label="Intune device ID" value={device.intuneId} /><InfoField label="Assigned owner" value={device.owner} /><InfoField label="Platform" value={`${device.platform} ${device.version}`} /><InfoField label="Serial number (masked)" value={device.serial} /><InfoField label="Enrollment date" value={device.enrolled} /><InfoField label="Workspace" value={device.workspace} /><InfoField label="Device manager" value="Microsoft Intune" /></div></div>}
       {tab === 'identifiers' && <div className="overview-content"><div className="section-title-row"><div><h2>Identifiers</h2><p>Sensitive identifiers are masked in the console.</p></div><span className="source-chip" title="Device identifiers are protected when stored."><Fingerprint size={14} /> Protected identifiers</span></div><div className="overview-grid"><InfoField label="Device ID" value={device.id} /><InfoField label="Intune device ID" value={device.intuneId} /><InfoField label="Serial number" value={device.serial} /><InfoField label="Physical MAC address" value="Not available in this portal" /></div><div className="signal-disclaimer"><LockKeyhole size={15} /><span>Some device details come from Microsoft Intune. This portal can’t read a device’s physical MAC address or directly control its operating system.</span></div></div>}
+      {tab === 'applications' && <div className="overview-content"><div className="section-title-row"><div><h2>Applications</h2><p>Registered work applications enabled for this workspace.</p></div></div>
+        {tabError && <div className="friendly-error" role="alert"><span>{tabError}</span><button type="button" onClick={() => setTabRetry((count) => count + 1)}>Try again</button></div>}
+        {tabLoading ? <div className="loading-state" role="status">Loading applications…</div>
+          : !tabError && deviceApplications.length === 0 ? <p className="executive-empty">No applications are enabled for this workspace.</p>
+            : !tabError && <div className="overview-grid">{deviceApplications.map((application) => <InfoField key={application.id} label={application.name} value={application.isEnabled ? application.appId : `${application.appId} · Disabled`} />)}</div>}
+      </div>}
+      {tab === 'network' && <div className="overview-content"><div className="section-title-row"><div><h2>Network</h2><p>Network signals are masked and display their reporting source.</p></div></div><div className="overview-grid">
+        <InfoField label="Last observed IP (masked)" value={device.maskedLastObservedIp ?? 'Not recorded'} />
+        <InfoField label="Source" value="MDM inventory" />
+        <InfoField label="Observed at" value={formatFullDateTime(device.lastMdmSyncAt)} />
+        <InfoField label="Freshness" value={device.lastMdmSyncAt ? formatRelativeTime(device.lastMdmSyncAt) ?? 'Unknown' : 'Unknown'} />
+      </div></div>}
+      {tab === 'compliance' && <div className="overview-content"><div className="section-title-row"><div><h2>Compliance</h2><p>Approval and compliance are independent checks.</p></div><CompliancePill state={device.compliance} /></div>
+        {device.failedSecurityRules.length ? <ul className="approval-failed-rules">{device.failedSecurityRules.map((rule, index) => <li key={`${rule}:${index}`}>{rule}</li>)}</ul> : <p className="executive-empty">{device.compliance === 'Compliant' ? 'No failed compliance rules were reported.' : 'No compliance details were reported.'}</p>}
+        {device.complianceFixSuggestion && <p className="approval-review-note">Suggested remediation: {device.complianceFixSuggestion}</p>}
+        <p className="approval-review-note">Source: {device.mdmProvider} · Last evaluated: {formatFullDateTime(device.updatedAt)}</p>
+      </div>}
       {tab === 'commands' && <div className="overview-content">
         <div className="section-title-row"><div><h2>Command history</h2><p>Commands requested for this device.</p></div>{canManage && <button type="button" className="button button-secondary" onClick={() => onRemoteCommand(device)}>Choose command</button>}</div>
         {commandsError && <div className="friendly-error" role="alert"><span>{commandsError}</span><button type="button" onClick={() => { setCommandsError(''); setCommandsRetry((count) => count + 1) }}>Try again</button></div>}
         <RemoteCommandHistoryTable commands={commands} loading={commandsLoading} emptyMessage="No commands have been sent yet." />
+      </div>}
+      {tab === 'audit' && <div className="overview-content"><div className="section-title-row"><div><h2>Device audit history</h2><p>Administrative events for this device in the selected workspace.</p></div></div>
+        {tabError && <div className="friendly-error" role="alert"><span>{tabError}</span><button type="button" onClick={() => setTabRetry((count) => count + 1)}>Try again</button></div>}
+        {tabLoading ? <div className="loading-state" role="status">Loading audit history…</div>
+          : !tabError && deviceAudit.length === 0 ? <p className="executive-empty">No audit events are recorded for this device.</p>
+            : !tabError && <div className="activity-timeline-list">{deviceAudit.map((event) => <article className="activity-event" key={event.id}><div className="activity-event-content"><strong>{friendlyAuditAction(event.action)}</strong><span>{event.reason}</span><time dateTime={event.occurredAt}>{formatFullDateTime(event.occurredAt)}</time><small>{event.actorDisplayName} · {event.actorRole}</small></div></article>)}</div>}
       </div>}
     </section>
   </>
