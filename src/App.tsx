@@ -828,29 +828,41 @@ function downloadDemoAuditExport(events: AuditEvent[], format: 'csv' | 'json') {
 
 const navSections: { title: string; links: { label: string; screen: Screen; icon: LucideIcon; badge?: 'pending' | 'alerts' }[] }[] = [
   {
-    title: 'Workspace',
+    title: 'Overview',
     links: [
       { label: 'Dashboard', screen: 'dashboard', icon: ShieldCheck },
+    ],
+  },
+  {
+    title: 'Device governance',
+    links: [
       { label: 'Devices', screen: 'devices', icon: Smartphone },
       { label: 'Approvals', screen: 'approvals', icon: CheckCircle2, badge: 'pending' },
       { label: 'Compliance', screen: 'compliance', icon: ShieldAlert },
-      { label: 'Applications', screen: 'applications', icon: Package },
-      { label: 'MDM Integrations', screen: 'intune', icon: RefreshCw },
       { label: 'Tracking', screen: 'tracking', icon: Activity },
+      { label: 'Device activity', screen: 'signals', icon: Activity },
+    ],
+  },
+  {
+    title: 'Apps & operations',
+    links: [
+      { label: 'Applications', screen: 'applications', icon: Package },
+      { label: 'PWA Access Control', screen: 'access', icon: ShieldCheck },
+      { label: 'MDM Integrations', screen: 'intune', icon: RefreshCw },
+      { label: 'Remote Commands', screen: 'commands', icon: LockKeyhole },
       { label: 'Audit', screen: 'audit', icon: FileClock },
       { label: 'Alerts', screen: 'alerts', icon: Bell, badge: 'alerts' },
       { label: 'Reports', screen: 'reports', icon: Download },
+    ],
+  },
+  {
+    title: 'Administration',
+    links: [
+      { label: 'Tenant & Workspace', screen: 'scope', icon: Users },
+      { label: 'Users & Roles', screen: 'identity', icon: Fingerprint },
       { label: 'Settings', screen: 'settings', icon: MonitorCog },
     ],
   },
-]
-
-const additionalModuleLinks: { label: string; screen: Screen; icon: LucideIcon }[] = [
-  { label: 'Device activity', screen: 'signals', icon: Activity },
-  { label: 'PWA Access Control', screen: 'access', icon: ShieldCheck },
-  { label: 'Remote Commands', screen: 'commands', icon: LockKeyhole },
-  { label: 'Tenant & Workspace', screen: 'scope', icon: Users },
-  { label: 'Users & Roles', screen: 'identity', icon: Fingerprint },
 ]
 
 type StatusTone = 'pending' | 'approved' | 'rejected' | 'compliant' | 'noncompliant' | 'stale' | 'success' | 'denied' | 'review'
@@ -1331,7 +1343,7 @@ function App() {
     detail: 'Device details',
   }
   const searchTerm = searchQuery.trim().toLowerCase()
-  const allModuleLinks = [...navSections.flatMap(({ links }) => links), ...additionalModuleLinks]
+  const allModuleLinks = navSections.flatMap(({ links }) => links)
   const matchingModules = searchTerm
     ? allModuleLinks.filter(({ label, screen: target }) =>
       `${label} ${screenTitle[target]}`.toLowerCase().includes(searchTerm))
@@ -1882,7 +1894,7 @@ function App() {
         <nav className="primary-nav" aria-label="Primary navigation">
           {navSections.map((section) => <div className="nav-group" key={section.title}>
             <div className="nav-heading">{section.title}</div>
-            {section.links.map(({ label, screen: target, icon: Icon, badge }) => {
+            {section.links.filter(({ screen: target }) => target !== 'identity' || userRole === 'SystemAdmin').map(({ label, screen: target, icon: Icon, badge }) => {
               const isActive = target === screen
                 || (screen === 'detail' && target === 'devices')
                 || (screen === 'approvalReview' && target === 'approvals')
@@ -1984,9 +1996,6 @@ function App() {
                 <span className="profile-avatar">IT</span><span>Admin</span><ChevronDown size={14} />
               </button>
               {adminMenuOpen && <div className="admin-menu" role="menu" aria-label="Administration">
-                {additionalModuleLinks.filter(({ screen: target }) => target !== 'signals' && (target !== 'identity' || userRole === 'SystemAdmin')).map(({ label, screen: target, icon: Icon }) =>
-                  <button type="button" role="menuitem" key={target} onClick={() => navigate(target)}><Icon size={15} /><span>{label}</span></button>)}
-                <button type="button" role="menuitem" onClick={() => navigate('signals')}><Activity size={15} /><span>Device activity</span></button>
                 <button type="button" role="menuitem" onClick={() => { setAdminMenuOpen(false); signOut() }}><LogOut size={15} /><span>Sign out</span></button>
               </div>}
             </div>
