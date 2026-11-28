@@ -1950,7 +1950,7 @@ body .app-shell .main-column .sign-out-button > span { font-size: inherit; white
 .live-scope-card h2 { color: var(--color-text); font-size: var(--font-heading); font-weight: 700; }
 .live-scope-card label { display: grid; gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--font-small); font-weight: 600; }
 .portal-settings-panel { margin-bottom: var(--space-4); }
-.portal-settings-panel > form { display: grid; max-width: 880px; gap: var(--space-4); margin-top: var(--space-4); }
+.portal-settings-panel > form { display: grid; max-width: 880px; gap: var(--space-4); margin-top: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
 .portal-settings-panel > form > .button { width: auto; min-width: 160px; justify-self: start; }
 .settings-field { display: grid; gap: var(--space-1); max-width: 440px; color: var(--color-primary-hover); font-size: var(--font-small); font-weight: 650; }
 .settings-field select, .settings-field input, .settings-reasons input { min-height: 39px; padding: 0 var(--space-2); border: 1px solid var(--color-primary-border); border-radius: 7px; color: var(--color-text); background: var(--color-surface); font-size: var(--font-body); }
@@ -3133,19 +3133,23 @@ textarea:focus-visible {
 .workspace-select select { color: var(--color-text); }
 .primary-nav {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   gap: var(--space-3);
   margin-top: var(--space-4);
   overflow-y: auto;
+  overflow-x: hidden;
 }
 .nav-group { gap: var(--space-1); }
 .nav-heading { margin: var(--space-2) var(--space-2) var(--space-1); }
 .nav-link {
+  min-width: 0;
   min-height: 36px;
   padding: 0 var(--space-2);
   border-radius: var(--radius);
   color: var(--color-text-secondary);
 }
+.nav-link > span:not(.nav-badge) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-link > svg { color: var(--color-muted); }
 .nav-link:hover { color: var(--color-text); background: var(--color-bg); }
 .nav-link.nav-active {

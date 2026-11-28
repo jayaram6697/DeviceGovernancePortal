@@ -3948,8 +3948,8 @@ function WorkspaceTenantsPage({
             <div className="workspace-card-actions"><button type="submit" className="button button-primary" disabled={saving}>Save</button><button type="button" className="button button-secondary" onClick={() => setEditingId('')}>Cancel</button></div>
           </form> : <>
             <h2>{item.name}</h2><p>{item.description || 'No description'}</p>
-            <div className="workspace-card-count"><strong>{item.deviceCount}</strong><span>devices</span></div>
-            <div className="workspace-card-count"><strong>{item.peopleCount}</strong><span>people</span></div>
+            <div className="workspace-card-count"><strong>{item.deviceCount}</strong><span>{item.deviceCount === 1 ? 'device' : 'devices'}</span></div>
+            <div className="workspace-card-count"><strong>{item.peopleCount}</strong><span>{item.peopleCount === 1 ? 'person' : 'people'}</span></div>
             <div className="workspace-card-actions">
               <button type="button" className={`button ${workspace === item.name ? 'button-secondary' : 'button-primary'}`} disabled={!item.isEnabled || workspace === item.name} onClick={() => onWorkspaceChange(item.name)}>{workspace === item.name ? 'Current workspace' : 'Switch to this workspace'}</button>
               {canManage && <button type="button" className="button button-secondary" onClick={() => { setEditingId(item.id); setEditName(item.name); setEditDescription(item.description) }}>Edit</button>}
