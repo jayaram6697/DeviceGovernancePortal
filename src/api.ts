@@ -280,6 +280,48 @@ export type DashboardMetrics = {
   queueBacklog: number
 }
 
+export type TrackingPolicy = {
+  tenantId: string
+  workspaceId: string
+  activeWithinHours: number
+  inactiveAfterDays: number
+  dormantAfterDays: number
+  retentionDays: number
+  updatedAt: string
+}
+
+export type TrackingDashboard = {
+  tenantId: string
+  workspaceId: string
+  enrolled: number
+  pending: number
+  approved: number
+  nonCompliant: number
+  suspended: number
+  revoked: number
+  retired: number
+  activeToday: number
+  recentlyActive: number
+  inactive: number
+  dormant: number
+  neverUsed: number
+  unknown: number
+  generatedAt: string
+}
+
+export type InactiveDevice = {
+  deviceId: string
+  displayId: string
+  deviceName: string
+  ownerDisplayName: string
+  approvalState: string
+  complianceState: string
+  lastActivityAt: string | null
+  activityClassification: string
+  tenantId: string
+  workspaceId: string
+}
+
 export type CompliancePolicyRule = {
   id: string
   name: string
@@ -457,6 +499,28 @@ export function getDevices(scope: ApiScope): Promise<ApiDeviceRecord[]> {
 
 export function getDashboardMetrics(scope: ApiScope): Promise<DashboardMetrics> {
   return requestJson('/api/v1/admin/dashboard', scope)
+}
+
+export function getTrackingPolicy(scope: ApiScope): Promise<TrackingPolicy> {
+  return requestJson('/api/v1/admin/tracking/policies', scope)
+}
+
+export function updateTrackingPolicy(
+  scope: ApiScope,
+  policy: Pick<TrackingPolicy, 'activeWithinHours' | 'inactiveAfterDays' | 'dormantAfterDays' | 'retentionDays'> & { reason: string },
+): Promise<TrackingPolicy> {
+  return requestJson('/api/v1/admin/tracking/policies', scope, {
+    method: 'POST',
+    body: JSON.stringify(policy),
+  })
+}
+
+export function getTrackingDashboard(scope: ApiScope): Promise<TrackingDashboard> {
+  return requestJson('/api/v1/admin/tracking/dashboard', scope)
+}
+
+export function getInactiveDevices(scope: ApiScope): Promise<InactiveDevice[]> {
+  return requestJson('/api/v1/admin/tracking/inactive-devices', scope)
 }
 
 export function getPortalSettings(scope: ApiScope): Promise<PortalSettings> {
