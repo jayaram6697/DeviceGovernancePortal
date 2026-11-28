@@ -1905,12 +1905,7 @@ function App() {
                 onClick={() => navigate(target)}
                 aria-current={isActive ? 'page' : undefined}
               >
-                <Icon
-                  size={17}
-                  strokeWidth={1.8}
-                  className={isActive ? 'text-white' : 'text-slate-500'}
-                  style={isActive ? { color: '#ffffff', stroke: '#ffffff' } : undefined}
-                />
+                <Icon size={17} strokeWidth={1.8} />
                   <span>{label}</span>
                   {badge && (badge === 'pending' ? pendingCount : notifications.length) > 0
                     && <span className="nav-badge">{badge === 'pending' ? pendingCount : notifications.length}</span>}
@@ -5679,11 +5674,11 @@ function AuditPage({ events, isDemoMode, scope, onExport, exporting, initialSear
 
   return <>
     <PageHeading eyebrow="Audit" title="Audit log" description="See what changed, who did it and why.">
-      <button className="button bg-blue-600 hover:bg-blue-700 text-white fill-white stroke-white" title="Download the filtered audit history as a CSV spreadsheet." style={{ color: '#ffffff' }} onClick={() => onExport('csv', filters)} disabled={exporting}>
-        <Download size={16} style={{ color: '#ffffff', stroke: '#ffffff' }} />{exporting ? 'Preparing file…' : 'Export to Excel / CSV'}
+      <button className="button button-primary" title="Download the filtered audit history as a CSV spreadsheet." onClick={() => onExport('csv', filters)} disabled={exporting}>
+        <Download size={16} />{exporting ? 'Preparing file…' : 'Export to Excel / CSV'}
       </button>
-      <button className="button button-secondary text-slate-700 stroke-slate-700" title="Download the filtered audit history as a JSON file." style={{ color: '#334155' }} onClick={() => onExport('json', filters)} disabled={exporting}>
-        <Download size={16} style={{ color: '#334155', stroke: '#334155' }} />JSON
+      <button className="button button-secondary" title="Download the filtered audit history as a JSON file." onClick={() => onExport('json', filters)} disabled={exporting}>
+        <Download size={16} />JSON
       </button>
     </PageHeading>
     <section className="executive-summary-grid audit-summary">
