@@ -1898,7 +1898,6 @@ function App() {
               const isActive = target === screen
                 || (screen === 'detail' && target === 'devices')
                 || (screen === 'approvalReview' && target === 'approvals')
-                || (screen === 'signals' && target === 'tracking')
               return <button
                 className={`nav-link ${isActive ? 'nav-active' : ''}`}
                 key={label}
