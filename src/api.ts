@@ -92,6 +92,17 @@ export type ApiDeviceRecord = {
   }
 }
 
+export type DeviceIdentifiersResponse = {
+  deviceId: string
+  displayId: string
+  maskedSerialNumber: string
+  maskedImei: string | null
+  maskedMacAddress: string | null
+  source: string
+  tenant_id: string
+  workspace_id: string
+}
+
 export type ApiAuditRecord = {
   id: string
   correlationId: string
@@ -631,6 +642,10 @@ export function getWorkApplicationActivity(
 
 export function getDevice(scope: ApiScope, id: string): Promise<ApiDeviceRecord> {
   return requestJson(`/api/v1/admin/devices/${encodeURIComponent(id)}`, scope)
+}
+
+export function getDeviceIdentifiers(scope: ApiScope, id: string): Promise<DeviceIdentifiersResponse> {
+  return requestJson(`/api/v1/admin/devices/${encodeURIComponent(id)}/identifiers`, scope)
 }
 
 export function getAuditRecords(scope: ApiScope): Promise<ApiAuditRecord[]> {

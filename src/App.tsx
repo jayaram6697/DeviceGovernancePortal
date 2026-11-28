@@ -37,8 +37,8 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { acknowledgeAllWorkspaceAlerts, acknowledgeWorkspaceAlert, approveRemoteCommand, connectMdmProvider, createManagedWorkspace, createPortalUser, createSamplePortalSession, createWorkApplication, downloadAuditExport, evaluatePwaAccess, exportWorkspaceReport, getAccessPolicy, getApiScope, getAuditIntegrity, getAuditRecords, getCompliancePolicy, getDashboardMetrics, getDevice, getDeviceActivity, getDeviceRemoteCommands, getDevices, getInactiveDevices, getManagedWorkspaces, getMdmIntegrations, getMdmSyncHistory, getPortalSettings, getPortalUsers, getRemoteCommands, getReportHistory, getTrackingPolicy, getWorkApplicationActivity, getWorkApplications, getWorkspaceAlerts, registerWorkspaceScopes, requestDeviceRemediation, setWorkApplicationEnabled, signOutPortalUser, submitDeviceDecision, submitDeviceLifecycleAction, submitRemoteCommand, syncMdmProvider, updateAccessPolicy, updateManagedWorkspace, updateMdmSchedule, updatePortalSettings, updatePortalUser, updateTrackingPolicy, updateWorkApplication } from './api'
-import type { AccessEvaluationResponse, ApiAuditRecord, ApiDeviceActivityEvent, ApiDeviceRecord, ApiWorkApplication, ApiWorkApplicationActivity, AccessPolicyResponse, ApprovalDecisionOptions, AuditExportFilters, AuditIntegrity, CompliancePolicy, DashboardMetrics, InactiveDevice, ManagedWorkspace, MdmIntegrations, MdmProvider, MdmProviderId, MdmSyncHistoryItem, PortalSettings, PortalUser, RemoteCommand, RemoteCommandResponse, ReportExportHistory, ReportFilters, ReportType, TrackingPolicy, WorkspaceAlert, WorkApplicationInput } from './api'
+import { acknowledgeAllWorkspaceAlerts, acknowledgeWorkspaceAlert, approveRemoteCommand, connectMdmProvider, createManagedWorkspace, createPortalUser, createSamplePortalSession, createWorkApplication, downloadAuditExport, evaluatePwaAccess, exportWorkspaceReport, getAccessPolicy, getApiScope, getAuditIntegrity, getAuditRecords, getCompliancePolicy, getDashboardMetrics, getDevice, getDeviceActivity, getDeviceIdentifiers, getDeviceRemoteCommands, getDevices, getInactiveDevices, getManagedWorkspaces, getMdmIntegrations, getMdmSyncHistory, getPortalSettings, getPortalUsers, getRemoteCommands, getReportHistory, getTrackingPolicy, getWorkApplicationActivity, getWorkApplications, getWorkspaceAlerts, registerWorkspaceScopes, requestDeviceRemediation, setWorkApplicationEnabled, signOutPortalUser, submitDeviceDecision, submitDeviceLifecycleAction, submitRemoteCommand, syncMdmProvider, updateAccessPolicy, updateManagedWorkspace, updateMdmSchedule, updatePortalSettings, updatePortalUser, updateTrackingPolicy, updateWorkApplication } from './api'
+import type { AccessEvaluationResponse, ApiAuditRecord, ApiDeviceActivityEvent, ApiDeviceRecord, ApiWorkApplication, ApiWorkApplicationActivity, AccessPolicyResponse, ApprovalDecisionOptions, AuditExportFilters, AuditIntegrity, CompliancePolicy, DashboardMetrics, DeviceIdentifiersResponse, InactiveDevice, ManagedWorkspace, MdmIntegrations, MdmProvider, MdmProviderId, MdmSyncHistoryItem, PortalSettings, PortalUser, RemoteCommand, RemoteCommandResponse, ReportExportHistory, ReportFilters, ReportType, TrackingPolicy, WorkspaceAlert, WorkApplicationInput } from './api'
 
 let configuredTimeZoneId = 'UTC'
 
@@ -5482,6 +5482,7 @@ function DeviceDetail({ device, tenant, workspace, canManage, onBack, onOpenActi
   const [activityEvents, setActivityEvents] = useState<ApiDeviceActivityEvent[]>([])
   const [deviceApplications, setDeviceApplications] = useState<ApiWorkApplication[]>([])
   const [deviceAudit, setDeviceAudit] = useState<ApiAuditRecord[]>([])
+  const [deviceIdentifiers, setDeviceIdentifiers] = useState<DeviceIdentifiersResponse | null>(null)
   const [tabLoading, setTabLoading] = useState(false)
   const [tabError, setTabError] = useState('')
   const [tabRetry, setTabRetry] = useState(0)
@@ -5515,7 +5516,7 @@ function DeviceDetail({ device, tenant, workspace, canManage, onBack, onOpenActi
   }, [tab, tenant, workspace, device.recordId, commandsRetry])
 
   useEffect(() => {
-    if (tab !== 'activity' && tab !== 'applications' && tab !== 'audit') return
+    if (tab !== 'activity' && tab !== 'applications' && tab !== 'audit' && tab !== 'identifiers') return
     let cancelled = false
     setTabLoading(true)
     setTabError('')
@@ -5529,12 +5530,15 @@ function DeviceDetail({ device, tenant, workspace, canManage, onBack, onOpenActi
           const records = await getWorkApplications(scope)
           if (!cancelled) setDeviceApplications(records.filter((application) =>
             application.allowedWorkspaces.includes(scope.workspaceId)))
-        } else {
+        } else if (tab === 'audit') {
           const records = await getAuditRecords(scope)
           if (!cancelled) setDeviceAudit(records.filter((record) => record.targetId === device.recordId))
+        } else {
+          const response = await getDeviceIdentifiers(scope, device.recordId)
+          if (!cancelled) setDeviceIdentifiers(response)
         }
       } catch {
-        if (!cancelled) setTabError(`Couldn't load ${tab === 'audit' ? 'audit history' : tab === 'applications' ? 'applications' : 'activity'}, try again.`)
+        if (!cancelled) setTabError(`Couldn't load ${tab === 'audit' ? 'audit history' : tab === 'applications' ? 'applications' : tab === 'identifiers' ? 'device identifiers' : 'activity'}, try again.`)
       } finally {
         if (!cancelled) setTabLoading(false)
       }
@@ -5573,7 +5577,21 @@ function DeviceDetail({ device, tenant, workspace, canManage, onBack, onOpenActi
         return <article className={`signal-card ${index === 6 ? 'signal-logout' : ''}`} key={signal.label} title={signal.note ? `${signal.source}: ${signal.note}` : `${friendlySignalTitle(signal.label)} reported by ${signal.source}.`}><div className="signal-card-head"><span className="signal-icon"><Icon size={16} /></span><span className="signal-index">0{index + 1}</span></div><h3>{friendlySignalTitle(signal.label)}</h3><strong className={signal.value ? '' : 'signal-null'}>{signal.occurredAt ? formatFullDateTime(signal.occurredAt) : 'Not recorded'}</strong><div className="signal-source"><span>Source</span><span>{signal.source || 'Source unavailable'}</span></div><small className="signal-note">Freshness: {freshness}{signal.value ? ` · ${signal.value}` : ''}</small></article>
       })}</div></div>}
       {tab === 'overview' && <div className="overview-content"><div className="section-title-row"><div><h2>Device overview</h2><p>Ownership and setup details reported by Microsoft Intune.</p></div><span className="source-chip"><MonitorCog size={14} /> Microsoft Intune</span></div><div className="overview-grid"><InfoField label="Device ID" value={device.id} /><InfoField label="Intune device ID" value={device.intuneId} /><InfoField label="Assigned owner" value={device.owner} /><InfoField label="Platform" value={`${device.platform} ${device.version}`} /><InfoField label="Ownership" value={device.ownership} /><InfoField label="Serial number (masked)" value={device.serial} /><InfoField label="Enrollment date" value={device.enrolled} /><InfoField label="Workspace" value={device.workspace} /><InfoField label="Device manager" value="Microsoft Intune" /></div></div>}
-      {tab === 'identifiers' && <div className="overview-content"><div className="section-title-row"><div><h2>Identifiers</h2><p>Sensitive identifiers are masked in the console.</p></div><span className="source-chip" title="Device identifiers are protected when stored."><Fingerprint size={14} /> Protected identifiers</span></div><div className="overview-grid"><InfoField label="Device ID" value={device.id} /><InfoField label="Intune device ID" value={device.intuneId} /><InfoField label="Serial number" value={device.serial} /><InfoField label="Physical MAC address" value="Not available in this portal" /></div><div className="signal-disclaimer"><LockKeyhole size={15} /><span>Some device details come from Microsoft Intune. This portal can’t read a device’s physical MAC address or directly control its operating system.</span></div></div>}
+      {tab === 'identifiers' && <div className="overview-content"><div className="section-title-row"><div><h2>Identifiers</h2><p>Sensitive identifiers are masked in the console.</p></div><span className="source-chip" title="Device identifiers are protected when stored."><Fingerprint size={14} /> Protected identifiers</span></div>
+        {tabError && <div className="friendly-error" role="alert"><span>{tabError}</span><button type="button" onClick={() => setTabRetry((count) => count + 1)}>Try again</button></div>}
+        {tabLoading ? <div className="loading-state" role="status">Loading device identifiers…</div>
+          : !tabError && deviceIdentifiers && <>
+            <div className="overview-grid">
+              <InfoField label="Device ID" value={deviceIdentifiers.displayId} />
+              <InfoField label="MDM device ID" value={device.intuneId} />
+              <InfoField label="Serial number (masked)" value={deviceIdentifiers.maskedSerialNumber || 'Not provided'} />
+              <InfoField label="IMEI (masked)" value={deviceIdentifiers.maskedImei ?? 'Not provided by provider'} />
+              <InfoField label="MAC address (masked)" value={deviceIdentifiers.maskedMacAddress ?? 'Not provided by provider'} />
+              <InfoField label="Source" value={deviceIdentifiers.source} />
+            </div>
+            <div className="signal-disclaimer"><LockKeyhole size={15} /><span>Unmasked identifiers aren’t available from the connected MDM record. Reveal attempts require System Administrator access and are audited.</span></div>
+          </>}
+      </div>}
       {tab === 'applications' && <div className="overview-content"><div className="section-title-row"><div><h2>Applications</h2><p>Registered work applications enabled for this workspace.</p></div></div>
         {tabError && <div className="friendly-error" role="alert"><span>{tabError}</span><button type="button" onClick={() => setTabRetry((count) => count + 1)}>Try again</button></div>}
         {tabLoading ? <div className="loading-state" role="status">Loading applications…</div>
