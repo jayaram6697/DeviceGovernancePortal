@@ -4537,7 +4537,7 @@ function TrackingPolicyPage({
   }
 
   return <>
-    <PageHeading eyebrow="Governance" title="Tracking policy" description="Set activity windows and retention for device-usage signals.">
+    <PageHeading eyebrow="Governance" title="Device activity settings" description="Choose when a device is active, recently active, inactive, or dormant.">
       <span className="scope-pill" aria-label="Current scope">
         <span>Company</span><strong>{tenant}</strong><span aria-hidden="true">·</span><span>Workspace</span><strong>{workspace}</strong>
       </span>
@@ -4550,38 +4550,38 @@ function TrackingPolicyPage({
           {error && <div className="api-error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')}>Dismiss</button></div>}
           {saveMessage && <div className="signal-disclaimer" role="status"><CheckCircle2 size={15} /><span>{saveMessage}</span></div>}
           <section className="panel tracking-policy-panel" aria-labelledby="tracking-policy-heading">
-            <div className="panel-heading"><div><h2 id="tracking-policy-heading">Activity thresholds</h2><p>Activity means a recorded work-app sign-in, foreground event, protected API request, or session.</p></div></div>
+            <div className="panel-heading"><div><h2 id="tracking-policy-heading">How we label device activity</h2><p>We use the most recent activity from the device’s work apps and services.</p></div></div>
             <form className="tracking-policy-form" onSubmit={(event) => void savePolicy(event)}>
               <div className="settings-number-grid">
-                <label className="settings-field">Active window
+                <label className="settings-field">Count as active within
                   <div><input type="number" min={1} max={24} required value={policy.activeWithinHours} onChange={(event) => setPolicy({ ...policy, activeWithinHours: Number(event.target.value) })} /><span>hours</span></div>
-                  <small>Classify activity within this window as active today.</small>
+                  <small>Activity in the past {policy.activeWithinHours} hours counts as Active today.</small>
                 </label>
-                <label className="settings-field">Inactive after
+                <label className="settings-field">Recently active for up to
                   <div><input type="number" min={2} max={90} required value={policy.inactiveAfterDays} onChange={(event) => setPolicy({ ...policy, inactiveAfterDays: Number(event.target.value) })} /><span>days</span></div>
-                  <small>Older activity is classified as inactive.</small>
+                  <small>More than {policy.activeWithinHours} hours and up to {policy.inactiveAfterDays} days without activity counts as Recently active.</small>
                 </label>
-                <label className="settings-field">Dormant after
+                <label className="settings-field">Count as dormant after
                   <div><input type="number" min={3} max={365} required value={policy.dormantAfterDays} onChange={(event) => setPolicy({ ...policy, dormantAfterDays: Number(event.target.value) })} /><span>days</span></div>
-                  <small>Older activity is classified as dormant.</small>
+                  <small>More than {policy.inactiveAfterDays} days without activity counts as Inactive. More than {policy.dormantAfterDays} days counts as Dormant.</small>
                 </label>
-                <label className="settings-field">Signal retention
+                <label className="settings-field">Keep activity history for
                   <div><input type="number" min={30} max={3650} required value={policy.retentionDays} onChange={(event) => setPolicy({ ...policy, retentionDays: Number(event.target.value) })} /><span>days</span></div>
-                  <small>Retention does not change device enrollment records.</small>
+                  <small>Activity history is kept for {policy.retentionDays} days. Device records are not deleted.</small>
                 </label>
               </div>
-              <label className="settings-field tracking-policy-reason"><span>Reason for change <strong>(required)</strong></span>
-                <textarea required minLength={12} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain why this workspace policy is changing." />
-                <small>Enter at least 12 characters. This reason is recorded in the audit log.</small>
+              <label className="settings-field tracking-policy-reason"><span>Why are you changing this? <strong>(required)</strong></span>
+                <textarea required minLength={12} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="For example: Keep inactive devices visible for longer." />
+                <small>Enter at least 12 characters to enable Save. Your reason is saved with the change.</small>
               </label>
               <div className="tracking-policy-footer">
-                <span className="settings-readonly">Last updated: {formatFullDateTime(policy.updatedAt)} · Times stored in UTC</span>
-                <button className="button button-primary" type="submit" disabled={isSaving || reason.trim().length < 12}>{isSaving ? 'Saving…' : 'Save tracking policy'}</button>
+                <span className="settings-readonly">Last saved: {formatFullDateTime(policy.updatedAt)} (shown in your time zone; stored in UTC)</span>
+                <button className="button button-primary" type="submit" disabled={isSaving || reason.trim().length < 12}>{isSaving ? 'Saving…' : 'Save settings'}</button>
               </div>
             </form>
           </section>
           <section className="panel tracking-inactive-panel" aria-labelledby="tracking-inactive-heading">
-            <div className="panel-heading"><div><h2 id="tracking-inactive-heading">Inactive and dormant devices</h2><p>Usage classification is separate from approval and compliance status.</p></div><span className="source-chip">{inactiveDevices.length} devices</span></div>
+            <div className="panel-heading"><div><h2 id="tracking-inactive-heading">Devices with little or no recent activity</h2><p>Activity is shown separately from approval and compliance.</p></div><span className="source-chip">{inactiveDevices.length} devices</span></div>
             {inactiveDevices.length === 0
               ? <div className="activity-empty" role="status">No inactive devices in {tenant} / {workspace}.</div>
               : <div className="data-table-wrap"><table className="data-table"><thead><tr><th>Device</th><th>User</th><th>Activity</th><th>Last used</th><th>Approval</th><th>Compliance</th></tr></thead><tbody>
