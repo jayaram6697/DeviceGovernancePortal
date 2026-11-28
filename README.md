@@ -14,7 +14,7 @@ This project demonstrates how an organization can review managed devices before 
 - **Operations:** MDM sync status, alerts, audit history, and CSV/JSON reports.
 - **Administration:** Tenant/workspace selection, tracking-policy thresholds, administrator profile information, and links to available controls.
 
-Each module page includes a short guide explaining its purpose, common actions, and why it matters. The Compliance page also labels its example policy criteria; policy configuration is not available in the portal. The demo sign-in accepts any email and password. If the API is unavailable after sign-in, the client opens the dashboard with built-in, read-only sample data and shows a Retry button; changes are not saved. Demo actions do not contact Intune or change real devices. Application registration is currently held in client memory and is not saved by the API.
+Each module page includes a short guide explaining its purpose, common actions, and why it matters. The Compliance page labels its example policy criteria; compliance-rule editing is not available in the portal. The local development sign-in accepts any valid-looking email and non-empty password and opens the seeded sample administrator session. If the API is unavailable, the client can use built-in, read-only sample data; those changes are not saved. With the backend connected, application registry changes are persisted by the API. MDM sync and remote-command providers are development simulators and do not contact Intune or change real devices.
 
 ## How to run (2 minutes)
 
@@ -30,6 +30,8 @@ Each module page includes a short guide explaining its purpose, common actions, 
 3. Sign in with `alex.mercer@acme.io` and any non-empty password. Any valid-looking email also works; the app always uses the sample Customer IT Administrator.
 
 On first start, the backend creates its SQLite database, applies migrations, and seeds the sample data. The database is stored at `DeviceGovernancePlatform.Server/mdm_governance.db` and is not included in Git. The frontend sends API requests through the Vite `/api` proxy to `http://localhost:5080`.
+
+Keep both server windows open while using the portal. They stop when closed or when Windows restarts; this local setup is not installed as a Windows service or configured to auto-start.
 
 Double-click `stop.bat` to close both app windows.
 
@@ -55,4 +57,4 @@ Device insight endpoints provide scoped last-used signals, usage, masked identif
 
 The device inventory supports search by device name, owner, email, identifiers, platform, version, and approval state, plus approval, readiness, and review quick filters. Dashboard device metrics open the corresponding inventory filter. Device display IDs are unique within each tenant and workspace. The approval queue lists pending requests and supports search by device, owner, email, ID, workspace, and platform/version. Compliance status is shown in its own prioritized view; it does not have a separate filter control. The selected tenant and workspace scope the device lists, audit log, synchronization, and audit exports.
 
-Swagger and the API are unauthenticated development scaffolding: caller-supplied tenant, workspace, and user IDs do not establish identity or authorization, and audit actors can be spoofed. Before deployment, derive scope and actor identity from authenticated claims and add role-based authorization.
+The admin API uses cookie authentication and server-side role and tenant/workspace checks. The browser sign-in and seeded sample session are development conveniences, not a production identity provider. Keep this project on the local development setup: do not expose it directly to the public internet. A public deployment needs a supported .NET runtime, production identity, HTTPS, and deployment-specific security review. No live MDM provider credentials or production remote-command adapters are configured.
