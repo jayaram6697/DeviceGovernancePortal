@@ -57,6 +57,20 @@ public sealed class DemoDataSeeder(
                 UpdatedAt = now
             };
         })).ToArray();
+        var trackingPolicies = TenantIds.SelectMany(tenantId => workspaceDefinitions.Select(definition =>
+        {
+            return new TrackingPolicyRecord
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                WorkspaceId = definition.Item1,
+                ActiveWithinHours = 24,
+                InactiveAfterDays = 7,
+                DormantAfterDays = 30,
+                RetentionDays = 365,
+                UpdatedAt = DateTimeOffset.UtcNow
+            };
+        })).ToArray();
 
         var existingDeviceIds = (await dataContext.DeviceMasterRecords
             .Select(device => new { device.Id, device.LastObservedIp })
@@ -151,9 +165,18 @@ public sealed class DemoDataSeeder(
         var missingWorkspaces = workspaces
             .Where(workspace => existingWorkspaceKeys.Add((workspace.TenantId, workspace.Id)))
             .ToArray();
+        var existingTrackingPolicyKeys = (await dataContext.TrackingPolicies
+            .Select(policy => new { policy.TenantId, policy.WorkspaceId })
+            .ToListAsync(cancellationToken))
+            .Select(policy => (policy.TenantId, policy.WorkspaceId))
+            .ToHashSet();
+        var missingTrackingPolicies = trackingPolicies
+            .Where(policy => existingTrackingPolicyKeys.Add((policy.TenantId, policy.WorkspaceId)))
+            .ToArray();
 
         if (missingDevices.Length == 0 && missingAuditRecords.Length == 0
-            && missingApplications.Length == 0 && missingWorkspaces.Length == 0 && !hasMetadataUpdates)
+            && missingApplications.Length == 0 && missingWorkspaces.Length == 0
+            && missingTrackingPolicies.Length == 0 && !hasMetadataUpdates)
         {
             return;
         }
@@ -162,6 +185,7 @@ public sealed class DemoDataSeeder(
         dataContext.AuditRecords.AddRange(missingAuditRecords);
         dataContext.WorkApplications.AddRange(missingApplications);
         dataContext.ManagedWorkspaces.AddRange(missingWorkspaces);
+        dataContext.TrackingPolicies.AddRange(missingTrackingPolicies);
         await dataContext.SaveChangesAsync(cancellationToken);
     }
 

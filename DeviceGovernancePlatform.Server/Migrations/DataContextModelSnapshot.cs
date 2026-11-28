@@ -32,10 +32,6 @@ namespace DeviceGovernancePlatform.Server.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("EntryHash")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("ActorDisplayName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -49,6 +45,10 @@ namespace DeviceGovernancePlatform.Server.Migrations
 
                     b.Property<Guid>("CorrelationId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("EntryHash")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone");
@@ -89,57 +89,14 @@ namespace DeviceGovernancePlatform.Server.Migrations
                     b.ToTable("AuditRecords");
                 });
 
-            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.WorkApplicationRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("AllowedWorkspaceIds")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ApiScopes")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("AppId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("WebAddress")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId", "AppId")
-                        .IsUnique();
-
-                    b.ToTable("WorkApplications");
-                });
-
             modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.DeviceMasterRecord", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ApprovalRequestedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ApprovalState")
                         .IsRequired()
@@ -176,9 +133,6 @@ namespace DeviceGovernancePlatform.Server.Migrations
                     b.Property<DateTimeOffset>("EnrolledAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset?>("ApprovalRequestedAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<string>("EnrollmentSource")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -197,26 +151,14 @@ namespace DeviceGovernancePlatform.Server.Migrations
                         .HasColumnType("text")
                         .HasDefaultValue("");
 
+                    b.Property<string>("LastObservedIp")
+                        .HasColumnType("text");
+
                     b.Property<string>("LifecycleState")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("Active");
-
-                    b.Property<string>("Ownership")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("PolicyVersion")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("text")
-                        .HasDefaultValue("DG-2026.11");
-
-                    b.Property<bool>("PossibleDuplicate")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
 
                     b.Property<string>("MaskedSerialNumber")
                         .IsRequired()
@@ -224,9 +166,6 @@ namespace DeviceGovernancePlatform.Server.Migrations
 
                     b.Property<string>("MdmDeviceId")
                         .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("LastObservedIp")
                         .HasColumnType("text");
 
                     b.Property<string>("MdmProvider")
@@ -251,6 +190,21 @@ namespace DeviceGovernancePlatform.Server.Migrations
 
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Ownership")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("DG-2026.11");
+
+                    b.Property<bool>("PossibleDuplicate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -278,77 +232,45 @@ namespace DeviceGovernancePlatform.Server.Migrations
                     b.ToTable("DeviceMasterRecords");
                 });
 
-            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.DeviceMasterRecord", b =>
+            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.ManagedWorkspaceRecord", b =>
                 {
-                    b.OwnsOne("DeviceGovernancePlatform.Server.Models.DeviceLastUsedSignals", "LastUsedSignals", b1 =>
-                        {
-                            b1.Property<Guid>("DeviceMasterRecordId")
-                                .HasColumnType("uuid");
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
 
-                            b1.Property<DateTimeOffset?>("LastExplicitLogoutAt")
-                                .HasColumnType("timestamp with time zone");
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
 
-                            b1.Property<string>("LastExplicitLogoutSource")
-                                .IsRequired()
-                                .HasColumnType("text");
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                            b1.Property<DateTimeOffset?>("LastHardwareDeviceCheckInAt")
-                                .HasColumnType("timestamp with time zone");
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
 
-                            b1.Property<string>("LastHardwareDeviceCheckInSource")
-                                .IsRequired()
-                                .HasColumnType("text");
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
 
-                            b1.Property<DateTimeOffset?>("LastMdmCloudSyncAt")
-                                .HasColumnType("timestamp with time zone");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
 
-                            b1.Property<string>("LastMdmCloudSyncSource")
-                                .IsRequired()
-                                .HasColumnType("text");
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                            b1.Property<DateTimeOffset?>("LastProtectedApiRequestAt")
-                                .HasColumnType("timestamp with time zone");
+                    b.HasKey("TenantId", "Id");
 
-                            b1.Property<string>("LastProtectedApiRequestSource")
-                                .IsRequired()
-                                .HasColumnType("text");
+                    b.HasIndex("TenantId");
 
-                            b1.Property<DateTimeOffset?>("LastPwaAuthenticationAt")
-                                .HasColumnType("timestamp with time zone");
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
 
-                            b1.Property<string>("LastPwaAuthenticationSource")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<DateTimeOffset?>("LastPwaForegroundActivityAt")
-                                .HasColumnType("timestamp with time zone");
-
-                            b1.Property<string>("LastPwaForegroundActivitySource")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<DateTimeOffset?>("LastSessionStartAt")
-                                .HasColumnType("timestamp with time zone");
-
-                            b1.Property<string>("LastSessionStartSource")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.HasKey("DeviceMasterRecordId");
-
-                            b1.ToTable("DeviceMasterRecords");
-
-                            b1.WithOwner()
-                                .HasForeignKey("DeviceMasterRecordId");
-                        });
-
-                    b.Navigation("LastUsedSignals")
-                        .IsRequired();
+                    b.ToTable("ManagedWorkspaces");
                 });
 
             modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.MdmIntegrationSettings", b =>
                 {
                     b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("ClientId")
@@ -368,17 +290,21 @@ namespace DeviceGovernancePlatform.Server.Migrations
                     b.Property<bool>("IsConnected")
                         .HasColumnType("boolean");
 
-                    b.Property<DateTimeOffset?>("LastSyncAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<int>("LastDevicesSynced")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("LastSyncError")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("LastSyncResult")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProviderId")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -398,10 +324,6 @@ namespace DeviceGovernancePlatform.Server.Migrations
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("ProviderId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "WorkspaceId", "ProviderId")
@@ -413,14 +335,15 @@ namespace DeviceGovernancePlatform.Server.Migrations
             modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.MdmSyncHistoryRecord", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ActorUserId")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("ActorDisplayName")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("CorrelationId")
                         .HasColumnType("uuid");
@@ -454,227 +377,6 @@ namespace DeviceGovernancePlatform.Server.Migrations
                     b.HasIndex("TenantId", "WorkspaceId", "OccurredAt");
 
                     b.ToTable("MdmSyncHistoryRecords");
-                });
-
-            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.RemoteCommandRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Command")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("CorrelationId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("DeviceId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("FailureReason")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ProviderId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ProviderOperationId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset>("RequestedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("RequestedBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("RequestedByUserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("RequiresSecondApproval")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("SecondApprovedByUserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("SecondApprovedBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("SecondApprovalStatus")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("WorkspaceId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DeviceId", "RequestedAt");
-
-                    b.HasIndex("TenantId", "WorkspaceId", "RequestedAt");
-
-                    b.ToTable("RemoteCommandRecords");
-                });
-
-            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.WorkspaceAlertRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset?>("AcknowledgedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("AlertType")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("CorrelationId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Fingerprint")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid?>("TargetId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("TargetDisplayName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("WorkspaceId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId", "WorkspaceId", "Fingerprint")
-                        .IsUnique();
-
-                    b.HasIndex("TenantId", "WorkspaceId", "Status", "OccurredAt");
-
-                    b.ToTable("WorkspaceAlertRecords");
-                });
-
-            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.ReportExportRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("CorrelationId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("FileName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("FiltersJson")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Format")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTimeOffset>("GeneratedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("RowCount")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("ReportType")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("RequestedBy")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("WorkspaceId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId", "WorkspaceId", "GeneratedAt");
-
-                    b.ToTable("ReportExportRecords");
-                });
-
-            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.ManagedWorkspaceRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("TenantId", "Id");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("TenantId", "Name")
-                        .IsUnique();
-
-                    b.ToTable("ManagedWorkspaces");
                 });
 
             modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.PortalSettingsRecord", b =>
@@ -763,6 +465,350 @@ namespace DeviceGovernancePlatform.Server.Migrations
                     b.HasIndex("TenantId");
 
                     b.ToTable("PortalUsers");
+                });
+
+            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.RemoteCommandRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Command")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FailureReason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProviderId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProviderOperationId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("RequiresSecondApproval")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SecondApprovalStatus")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SecondApprovedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("SecondApprovedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "RequestedAt");
+
+                    b.HasIndex("TenantId", "WorkspaceId", "RequestedAt");
+
+                    b.ToTable("RemoteCommandRecords");
+                });
+
+            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.ReportExportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FiltersJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReportType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "WorkspaceId", "GeneratedAt");
+
+                    b.ToTable("ReportExportRecords");
+                });
+
+            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.TrackingPolicyRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ActiveWithinHours")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(24);
+
+                    b.Property<int>("DormantAfterDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30);
+
+                    b.Property<int>("InactiveAfterDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(7);
+
+                    b.Property<int>("RetentionDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(365);
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "WorkspaceId")
+                        .IsUnique();
+
+                    b.ToTable("TrackingPolicies");
+                });
+
+            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.WorkApplicationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AllowedWorkspaceIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ApiScopes")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AppId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WebAddress")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "AppId")
+                        .IsUnique();
+
+                    b.ToTable("WorkApplications");
+                });
+
+            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.WorkspaceAlertRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AcknowledgedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AlertType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TargetDisplayName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "WorkspaceId", "Fingerprint")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "WorkspaceId", "Status", "OccurredAt");
+
+                    b.ToTable("WorkspaceAlertRecords");
+                });
+
+            modelBuilder.Entity("DeviceGovernancePlatform.Server.Models.DeviceMasterRecord", b =>
+                {
+                    b.OwnsOne("DeviceGovernancePlatform.Server.Models.DeviceLastUsedSignals", "LastUsedSignals", b1 =>
+                        {
+                            b1.Property<Guid>("DeviceMasterRecordId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTimeOffset?>("LastExplicitLogoutAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("LastExplicitLogoutSource")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<DateTimeOffset?>("LastHardwareDeviceCheckInAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("LastHardwareDeviceCheckInSource")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<DateTimeOffset?>("LastMdmCloudSyncAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("LastMdmCloudSyncSource")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<DateTimeOffset?>("LastProtectedApiRequestAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("LastProtectedApiRequestSource")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<DateTimeOffset?>("LastPwaAuthenticationAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("LastPwaAuthenticationSource")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<DateTimeOffset?>("LastPwaForegroundActivityAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("LastPwaForegroundActivitySource")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<DateTimeOffset?>("LastSessionStartAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<string>("LastSessionStartSource")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.HasKey("DeviceMasterRecordId");
+
+                            b1.ToTable("DeviceMasterRecords");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DeviceMasterRecordId");
+                        });
+
+                    b.Navigation("LastUsedSignals")
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

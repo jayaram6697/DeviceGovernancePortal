@@ -213,6 +213,7 @@ using (var scope = app.Services.CreateScope())
             await dataContext.EnsureSqliteWorkspaceTablesAsync();
             await dataContext.EnsureSqlitePortalSettingsTablesAsync();
             await dataContext.EnsureSqlitePortalUserTablesAsync();
+            await dataContext.EnsureSqliteTrackingPolicyTableAsync();
             await MarkLegacySqliteMigrationsAppliedAsync(dataContext);
         }
         else

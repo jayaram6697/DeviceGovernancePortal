@@ -29,6 +29,7 @@ public sealed class DataContext(DbContextOptions<DataContext> options) : DbConte
     public DbSet<ManagedWorkspaceRecord> ManagedWorkspaces => Set<ManagedWorkspaceRecord>();
     public DbSet<PortalSettingsRecord> PortalSettings => Set<PortalSettingsRecord>();
     public DbSet<PortalUserRecord> PortalUsers => Set<PortalUserRecord>();
+    public DbSet<TrackingPolicyRecord> TrackingPolicies => Set<TrackingPolicyRecord>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -570,6 +571,31 @@ public sealed class DataContext(DbContextOptions<DataContext> options) : DbConte
             cancellationToken);
     }
 
+    public async Task EnsureSqliteTrackingPolicyTableAsync(CancellationToken cancellationToken = default)
+    {
+        if (Database.ProviderName != "Microsoft.EntityFrameworkCore.Sqlite")
+        {
+            return;
+        }
+
+        await Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "TrackingPolicies" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_TrackingPolicies" PRIMARY KEY,
+                "TenantId" TEXT NOT NULL,
+                "WorkspaceId" TEXT NOT NULL,
+                "ActiveWithinHours" INTEGER NOT NULL,
+                "InactiveAfterDays" INTEGER NOT NULL,
+                "DormantAfterDays" INTEGER NOT NULL,
+                "RetentionDays" INTEGER NOT NULL,
+                "UpdatedAt" INTEGER NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_TrackingPolicies_TenantId_WorkspaceId"
+                ON "TrackingPolicies" ("TenantId", "WorkspaceId");
+            """,
+            cancellationToken);
+    }
+
     public async Task EnsureSqliteMdmIntegrationTablesAsync(CancellationToken cancellationToken = default)
     {
         if (Database.ProviderName != "Microsoft.EntityFrameworkCore.Sqlite")
@@ -740,6 +766,16 @@ public sealed class DataContext(DbContextOptions<DataContext> options) : DbConte
             entity.HasKey(user => user.Id);
             entity.HasIndex(user => user.Email).IsUnique();
             entity.HasIndex(user => user.TenantId);
+        });
+
+        modelBuilder.Entity<TrackingPolicyRecord>(entity =>
+        {
+            entity.HasKey(policy => policy.Id);
+            entity.HasIndex(policy => new { policy.TenantId, policy.WorkspaceId }).IsUnique();
+            entity.Property(policy => policy.ActiveWithinHours).HasDefaultValue(24);
+            entity.Property(policy => policy.InactiveAfterDays).HasDefaultValue(7);
+            entity.Property(policy => policy.DormantAfterDays).HasDefaultValue(30);
+            entity.Property(policy => policy.RetentionDays).HasDefaultValue(365);
         });
 
         if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
