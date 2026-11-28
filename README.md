@@ -12,7 +12,7 @@ This project demonstrates how an organization can review managed devices before 
 - **Device governance:** Device inventory and details, approval decisions, compliance status, and device activity signals.
 - **Application security:** Registered applications, a device access evaluator, and a confirmed remote-command interface.
 - **Operations:** MDM sync status, alerts, audit history, and CSV/JSON reports.
-- **Administration:** Tenant/workspace selection, administrator profile information, and links to available controls.
+- **Administration:** Tenant/workspace selection, tracking-policy thresholds, administrator profile information, and links to available controls.
 
 Each module page includes a short guide explaining its purpose, common actions, and why it matters. The Compliance page also labels its example policy criteria; policy configuration is not available in the portal. The demo sign-in accepts any email and password. If the API is unavailable after sign-in, the client opens the dashboard with built-in, read-only sample data and shows a Retry button; changes are not saved. Demo actions do not contact Intune or change real devices. Application registration is currently held in client memory and is not saved by the API.
 
@@ -50,6 +50,8 @@ All admin endpoints require `X-Tenant-Id` and `X-Workspace-Id` UUID headers. The
 Remote device commands are available through `POST /api/v1/admin/devices/{id}/commands` with a `command` (`LOCK`, `RETIRE`, or `WIPE`) and mandatory `reason`. They update persisted lifecycle state, invalidate access for non-active devices, and create correlated audit events. `POST /api/v1/admin/integrations/intune/sync` refreshes MDM timestamps and compliance evaluation for the selected tenant/workspace and records `MDM_SYNC_COMPLETED`. These Intune operations are simulated; no Microsoft Graph/Intune credentials or live remote commands are configured.
 
 `GET /api/v1/admin/audit-logs/export?format=csv|json` downloads the current tenant/workspace audit records. Each valid export first appends an `AUDIT_EXPORT_GENERATED` event to the audit log.
+
+Device insight endpoints provide scoped last-used signals, usage, masked identifiers, network observations, sessions, and device audit history under `/api/v1/admin/devices/{id}`. Tracking dashboard, inactive-device, and tracking-policy endpoints are under `/api/v1/admin/tracking`; policy changes require a reason and append an audit event. Explicit `/suspend` and `/revoke` device routes also require a reason. Serial numbers are served masked; unmasked serial, IMEI, and MAC values are not available in the current MDM records. See `DeviceGovernancePlatform.Server/DeviceInsights.http` for request examples.
 
 The device inventory supports search by device name, owner, email, identifiers, platform, version, and approval state, plus approval, readiness, and review quick filters. Dashboard device metrics open the corresponding inventory filter. Device display IDs are unique within each tenant and workspace. The approval queue lists pending requests and supports search by device, owner, email, ID, workspace, and platform/version. Compliance status is shown in its own prioritized view; it does not have a separate filter control. The selected tenant and workspace scope the device lists, audit log, synchronization, and audit exports.
 

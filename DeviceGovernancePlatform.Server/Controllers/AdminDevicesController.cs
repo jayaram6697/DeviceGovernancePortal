@@ -343,6 +343,40 @@ public sealed class AdminDevicesController(DataContext dataContext) : Controller
         return Ok(updatedDevice);
     }
 
+    [HttpPost("devices/{id:guid}/suspend")]
+    [ProducesResponseType<DeviceMasterRecord>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<ActionResult<DeviceMasterRecord>> SuspendDevice(
+        Guid id,
+        DeviceActionReasonRequest request,
+        [FromHeader(Name = "X-Tenant-Id")] Guid tenantId,
+        [FromHeader(Name = "X-Workspace-Id")] Guid workspaceId,
+        CancellationToken cancellationToken) =>
+        ApplyLifecycleAction(
+            id,
+            new DeviceLifecycleActionRequest { Action = "Suspend", Reason = request.Reason },
+            tenantId,
+            workspaceId,
+            cancellationToken);
+
+    [HttpPost("devices/{id:guid}/revoke")]
+    [ProducesResponseType<DeviceMasterRecord>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<ActionResult<DeviceMasterRecord>> RevokeDevice(
+        Guid id,
+        DeviceActionReasonRequest request,
+        [FromHeader(Name = "X-Tenant-Id")] Guid tenantId,
+        [FromHeader(Name = "X-Workspace-Id")] Guid workspaceId,
+        CancellationToken cancellationToken) =>
+        ApplyLifecycleAction(
+            id,
+            new DeviceLifecycleActionRequest { Action = "Revoke", Reason = request.Reason },
+            tenantId,
+            workspaceId,
+            cancellationToken);
+
     [HttpGet("audit-logs")]
     [ProducesResponseType<IReadOnlyList<AuditRecord>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<AuditRecord>>> GetAuditLogs(

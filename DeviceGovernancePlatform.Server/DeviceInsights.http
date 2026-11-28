@@ -1,0 +1,96 @@
+@baseUrl = http://localhost:5080
+@tenantId = 11111111-1111-4111-8111-111111111111
+@workspaceId = aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+@deviceId = 00000000-0000-4000-8000-000000000003
+@cookie = replace-with-GateLogiq.Portal-cookie-value
+
+### Last-used signals
+GET {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/last-used
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Usage signals
+GET {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/usage
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Masked identifiers
+GET {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/identifiers
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Network history
+GET {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/network-history
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Sessions
+GET {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/sessions
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Device audit history
+GET {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/audit
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Tracking dashboard
+GET {{baseUrl}}/api/v1/admin/tracking/dashboard
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Inactive devices
+GET {{baseUrl}}/api/v1/admin/tracking/inactive-devices
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Tracking policy
+GET {{baseUrl}}/api/v1/admin/tracking/policies
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+### Update tracking policy (audited)
+POST {{baseUrl}}/api/v1/admin/tracking/policies
+Content-Type: application/json
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "activeWithinHours": 24,
+  "inactiveAfterDays": 7,
+  "dormantAfterDays": 30,
+  "retentionDays": 365,
+  "reason": "Set the workspace tracking policy for device usage monitoring."
+}
+
+### Suspend device (audited; reason required)
+POST {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/suspend
+Content-Type: application/json
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "reason": "Suspend the device after review of the security alert."
+}
+
+### Revoke device (audited; reason required)
+POST {{baseUrl}}/api/v1/admin/devices/{{deviceId}}/revoke
+Content-Type: application/json
+Cookie: GateLogiq.Portal={{cookie}}
+X-Tenant-Id: {{tenantId}}
+X-Workspace-Id: {{workspaceId}}
+
+{
+  "reason": "Revoke access after review of the security alert."
+}
