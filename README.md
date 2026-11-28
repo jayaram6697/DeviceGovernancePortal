@@ -29,9 +29,11 @@ Each module page includes a short guide explaining its purpose, common actions, 
 2. Wait for the backend check; your browser opens `http://localhost:5173`.
 3. Sign in with `alex.mercer@acme.io` and any non-empty password. This shortcut is only for local development and always uses the sample Customer IT Administrator.
 
+When you open this folder in a trusted VS Code workspace, the **Start Device Governance Portal** folder task runs automatically. It starts only servers that are not already healthy, waits for both the backend health endpoint and Vite page, then opens the portal in your default browser. If a port is occupied by a service that is not healthy, the task reports the conflict instead of starting another instance.
+
 On first start, the backend creates its SQLite database, initializes the schema, and seeds demo devices, applications, audit records, workspaces, and tracking policies. Existing data is preserved. The database is stored at `DeviceGovernancePlatform.Server/mdm_governance.db` and is not included in Git. The frontend sends API requests through the Vite `/api` proxy to `http://localhost:5080`.
 
-Keep both server windows open while using the portal. They stop when closed or when Windows restarts; this local setup is not installed as a Windows service or configured to auto-start.
+Keep both server windows open while using the portal. They stop when closed or when Windows restarts; automatic startup is configured for opening the project in VS Code, not for Windows sign-in. VS Code does not run automatic tasks in an untrusted workspace.
 
 Double-click `stop.bat` to close both app windows.
 
