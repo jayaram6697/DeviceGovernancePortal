@@ -2450,7 +2450,6 @@ body .app-shell .main-column .applications-table th { color: var(--color-text-se
 .application-status-disabled { color: var(--color-text-secondary); background: var(--color-primary-bg); }
 .application-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
 .application-actions .button { min-height: 30px; padding: 0 var(--space-2); font-size: var(--font-small); }
-.application-actions .button-danger { color: var(--color-surface); border-color: var(--color-danger); background: var(--color-danger); }
 .applications-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 112px; padding: var(--space-4); color: var(--color-text-secondary); font-size: var(--font-body); }
 .applications-error { color: var(--color-danger); }
 .applications-loading-skeleton { display: grid; gap: var(--space-3); padding: var(--space-4); }
