@@ -54,7 +54,7 @@ public sealed class WorkspaceAlertService(DataContext dataContext) : IWorkspaceA
         {
             var now = DateTimeOffset.UtcNow;
             var updated = alert with { Status = "Acknowledged", AcknowledgedAt = now, UpdatedAt = now };
-            dataContext.Entry(alert).CurrentValues.SetValues(updated);
+            SetMutableValues(alert, updated);
             AddAudit(updated, "Alert acknowledged", reason);
             await dataContext.SaveChangesAsync(cancellationToken);
             alert = updated;
@@ -77,7 +77,7 @@ public sealed class WorkspaceAlertService(DataContext dataContext) : IWorkspaceA
         foreach (var alert in alerts)
         {
             var updated = alert with { Status = "Acknowledged", AcknowledgedAt = now, UpdatedAt = now };
-            dataContext.Entry(alert).CurrentValues.SetValues(updated);
+            SetMutableValues(alert, updated);
             AddAudit(updated, "Alerts acknowledged", reason, correlationId);
         }
         await dataContext.SaveChangesAsync(cancellationToken);
@@ -149,7 +149,7 @@ public sealed class WorkspaceAlertService(DataContext dataContext) : IWorkspaceA
         foreach (var alert in existing.Where(item => item.Status != "Resolved" && !candidateFingerprints.Contains(item.Fingerprint)))
         {
             var resolved = alert with { Status = "Resolved", UpdatedAt = now };
-            dataContext.Entry(alert).CurrentValues.SetValues(resolved);
+            SetMutableValues(alert, resolved);
             AddAudit(resolved, "Alert resolved", "The condition is no longer active.", resolved.CorrelationId);
         }
 
@@ -163,12 +163,12 @@ public sealed class WorkspaceAlertService(DataContext dataContext) : IWorkspaceA
             }
             if (current.Status == "Resolved")
             {
-                dataContext.Entry(current).CurrentValues.SetValues(candidate);
+                SetMutableValues(current, candidate);
                 AddAudit(candidate, "Alert reopened", candidate.Description, candidate.CorrelationId);
             }
             else if (current.Title != candidate.Title || current.Description != candidate.Description)
             {
-                dataContext.Entry(current).CurrentValues.SetValues(current with
+                SetMutableValues(current, current with
                 {
                     Title = candidate.Title,
                     Description = candidate.Description,
@@ -180,6 +180,26 @@ public sealed class WorkspaceAlertService(DataContext dataContext) : IWorkspaceA
         {
             await dataContext.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    private void SetMutableValues(WorkspaceAlertRecord tracked, WorkspaceAlertRecord updated)
+    {
+        dataContext.Entry(tracked).CurrentValues.SetValues(new
+        {
+            updated.TenantId,
+            updated.WorkspaceId,
+            updated.Fingerprint,
+            updated.AlertType,
+            updated.Title,
+            updated.Description,
+            updated.TargetId,
+            updated.TargetDisplayName,
+            updated.Status,
+            updated.OccurredAt,
+            updated.AcknowledgedAt,
+            updated.CorrelationId,
+            updated.UpdatedAt
+        });
     }
 
     private static WorkspaceAlertRecord Create(
