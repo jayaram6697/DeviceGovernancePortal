@@ -8,7 +8,8 @@ namespace DeviceGovernancePlatform.Server.Data;
 public sealed class DemoDataSeeder(
     DataContext dataContext,
     IDeviceGovernanceStore demoStore,
-    IHostEnvironment environment)
+    IHostEnvironment environment,
+    IConfiguration configuration)
 {
     private static readonly Guid[] TenantIds =
     [
@@ -27,6 +28,7 @@ public sealed class DemoDataSeeder(
     public async Task SeedIfEmptyAsync(CancellationToken cancellationToken = default)
     {
         await EnsureDevelopmentSampleUserAsync(cancellationToken);
+        await EnsureConfiguredFirstAdminAsync(cancellationToken);
 
         var devices = TenantIds
             .SelectMany(tenantId => WorkspaceIds.SelectMany(workspaceId =>
@@ -216,6 +218,47 @@ public sealed class DemoDataSeeder(
             System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         user.PasswordHash = new PasswordHasher<PortalUserRecord>()
             .HashPassword(user, randomPassword);
+        dataContext.PortalUsers.Add(user);
+        await dataContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task EnsureConfiguredFirstAdminAsync(CancellationToken cancellationToken)
+    {
+        if (environment.IsDevelopment()
+            || await dataContext.PortalUsers.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var displayName = configuration["PortalAdmin:Name"]?.Trim();
+        var email = configuration["PortalAdmin:Email"]?.Trim().ToLowerInvariant();
+        var password = configuration["PortalAdmin:Password"];
+        if (string.IsNullOrWhiteSpace(displayName)
+            || displayName.Length > 120
+            || !System.Net.Mail.MailAddress.TryCreate(email, out _)
+            || string.IsNullOrWhiteSpace(password)
+            || password.Length < 12
+            || password.Length > 256)
+        {
+            throw new InvalidOperationException(
+                "Set PortalAdmin:Name, PortalAdmin:Email, and a 12- to 256-character PortalAdmin:Password before first production startup.");
+        }
+
+        var user = new PortalUserRecord
+        {
+            Id = Guid.NewGuid(),
+            TenantId = InMemoryDeviceGovernanceStore.AcmeTenantId,
+            DisplayName = displayName,
+            Email = email,
+            PasswordHash = string.Empty,
+            Role = "SystemAdmin",
+            WorkspaceIdsJson = System.Text.Json.JsonSerializer.Serialize(WorkspaceIds),
+            IsEnabled = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        user.PasswordHash = new PasswordHasher<PortalUserRecord>()
+            .HashPassword(user, password);
         dataContext.PortalUsers.Add(user);
         await dataContext.SaveChangesAsync(cancellationToken);
     }

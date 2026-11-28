@@ -3,16 +3,19 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using DeviceGovernancePlatform.Server.Data;
 using DeviceGovernancePlatform.Server.Services;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var sqliteConnectionString = builder.Configuration.GetConnectionString("FallbackConnection")
     ?? "Data Source=mdm_governance.db";
-var postgresConnectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var postgresConnectionString = NormalizePostgresConnectionString(
+    builder.Configuration.GetConnectionString("DefaultConnection"));
 
 var usePostgres = false;
 var postgresConnectionError = string.Empty;
-var isLocalDotnetRun = !builder.Environment.IsEnvironment("Docker")
+var isLocalDotnetRun = builder.Environment.IsDevelopment()
+    && !builder.Environment.IsEnvironment("Docker")
     && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"));
 
 if (!string.IsNullOrWhiteSpace(postgresConnectionString))
@@ -40,7 +43,20 @@ if (isLocalDotnetRun)
     usePostgres = false;
 }
 
-builder.WebHost.UseUrls(isLocalDotnetRun ? "http://localhost:5080" : "http://+:5080");
+if (builder.Environment.IsProduction() && !usePostgres)
+{
+    throw new InvalidOperationException(
+        "Production requires a reachable PostgreSQL database. Configure ConnectionStrings:DefaultConnection.");
+}
+
+if (isLocalDotnetRun)
+{
+    builder.WebHost.UseUrls("http://localhost:5080");
+}
+else if (string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_URLS"]))
+{
+    builder.WebHost.UseUrls("http://+:5080");
+}
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -53,7 +69,9 @@ builder.Services.AddAuthentication("PortalCookie")
         options.Cookie.Name = "GateLogiq.Portal";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
         options.Events.OnRedirectToLogin = context =>
@@ -137,11 +155,13 @@ else
     }
 }
 
-app.UseSwagger();
-app.UseSwaggerUI(options =>
+if (app.Environment.IsDevelopment())
 {
-    options.RoutePrefix = "swagger";
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(options => options.RoutePrefix = "swagger");
+}
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseCors("ReactDevelopmentClient");
 app.UseAuthentication();
 app.UseAuthorization();
@@ -186,8 +206,29 @@ app.Use(async (context, next) =>
 
     await next();
 });
-app.MapGet("/", () => Results.Redirect("/swagger"));
 app.MapControllers().RequireAuthorization();
+app.MapFallback(async context =>
+{
+    var path = context.Request.Path;
+    if (path.StartsWithSegments("/api")
+        || path.StartsWithSegments("/health")
+        || path.StartsWithSegments("/swagger")
+        || Path.HasExtension(path.Value ?? string.Empty))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    var indexPath = Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html");
+    if (!File.Exists(indexPath))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    context.Response.ContentType = "text/html";
+    await context.Response.SendFileAsync(indexPath);
+}).AllowAnonymous();
 
 using (var scope = app.Services.CreateScope())
 {
@@ -216,9 +257,13 @@ using (var scope = app.Services.CreateScope())
             await dataContext.EnsureSqliteTrackingPolicyTableAsync();
             await MarkLegacySqliteMigrationsAppliedAsync(dataContext);
         }
-        else
+        else if (usePostgres)
         {
             await dataContext.Database.MigrateAsync();
+        }
+        else
+        {
+            await dataContext.Database.EnsureCreatedAsync();
         }
 
         await dataContext.EnsureAuditIntegrityAsync();
@@ -256,6 +301,32 @@ static async Task<bool> HasSqliteDeviceSchemaAsync(DataContext dataContext)
             await connection.CloseAsync();
         }
     }
+}
+
+static string? NormalizePostgresConnectionString(string? value)
+{
+    if (string.IsNullOrWhiteSpace(value)
+        || !Uri.TryCreate(value, UriKind.Absolute, out var databaseUri)
+        || (databaseUri.Scheme != "postgres" && databaseUri.Scheme != "postgresql"))
+    {
+        return value;
+    }
+
+    var credentials = databaseUri.UserInfo.Split(':', 2);
+    if (credentials.Length != 2)
+    {
+        throw new InvalidOperationException("The PostgreSQL URL must include a username and password.");
+    }
+
+    return new NpgsqlConnectionStringBuilder
+    {
+        Host = databaseUri.Host,
+        Port = databaseUri.Port > 0 ? databaseUri.Port : 5432,
+        Database = Uri.UnescapeDataString(databaseUri.AbsolutePath.TrimStart('/')),
+        Username = Uri.UnescapeDataString(credentials[0]),
+        Password = Uri.UnescapeDataString(credentials[1]),
+        SslMode = SslMode.Require
+    }.ConnectionString;
 }
 
 static async Task MarkLegacySqliteMigrationsAppliedAsync(DataContext dataContext)

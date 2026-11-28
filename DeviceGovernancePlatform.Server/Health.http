@@ -1,0 +1,4 @@
+@baseUrl = http://localhost:5080
+
+### Check app and database readiness
+GET {{baseUrl}}/health

@@ -4,7 +4,13 @@ set "ROOT=%~dp0"
 
 where dotnet >nul 2>nul
 if errorlevel 1 (
-    echo .NET SDK 8 is required. Download it from https://dotnet.microsoft.com/download
+    echo .NET SDK 10 or later is required. Download it from https://dotnet.microsoft.com/download
+    pause
+    exit /b 1
+)
+dotnet --list-sdks | findstr /R "^10\." >nul
+if errorlevel 1 (
+    echo .NET SDK 10 or later is required. Download it from https://dotnet.microsoft.com/download
     pause
     exit /b 1
 )

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: device-governance-portal
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_URLS
+        value: http://+:10000
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: device-governance-db
+          property: connectionString
+      - key: PortalAdmin__Name
+        sync: false
+      - key: PortalAdmin__Email
+        sync: false
+      - key: PortalAdmin__Password
+        sync: false
+
+databases:
+  - name: device-governance-db
+    databaseName: devicegovernance
+    user: portaladmin
+    plan: free

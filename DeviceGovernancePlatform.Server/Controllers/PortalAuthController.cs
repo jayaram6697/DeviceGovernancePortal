@@ -63,6 +63,8 @@ public sealed class PortalAuthController(DataContext dataContext, IHostEnvironme
         [FromBody] BootstrapAdminRequest request,
         CancellationToken cancellationToken)
     {
+        if (!environment.IsDevelopment()) return NotFound();
+
         if (!ValidCredentials(request.DisplayName, request.Email, request.Password))
             return BadRequest(new { message = "Enter your name, a valid email address, and a password of at least 12 characters." });
 

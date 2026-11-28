@@ -37,7 +37,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { acknowledgeAllWorkspaceAlerts, acknowledgeWorkspaceAlert, approveRemoteCommand, connectMdmProvider, createManagedWorkspace, createPortalUser, createSamplePortalSession, createWorkApplication, downloadAuditExport, evaluatePwaAccess, exportWorkspaceReport, getAccessPolicy, getApiScope, getAuditIntegrity, getAuditRecords, getCompliancePolicy, getDashboardMetrics, getDevice, getDeviceActivity, getDeviceIdentifiers, getDeviceRemoteCommands, getDevices, getInactiveDevices, getManagedWorkspaces, getMdmIntegrations, getMdmSyncHistory, getPortalSettings, getPortalUsers, getRemoteCommands, getReportHistory, getTrackingPolicy, getWorkApplicationActivity, getWorkApplications, getWorkspaceAlerts, registerWorkspaceScopes, requestDeviceRemediation, setWorkApplicationEnabled, signOutPortalUser, submitDeviceDecision, submitDeviceLifecycleAction, submitRemoteCommand, syncMdmProvider, updateAccessPolicy, updateManagedWorkspace, updateMdmSchedule, updatePortalSettings, updatePortalUser, updateTrackingPolicy, updateWorkApplication } from './api'
+import { acknowledgeAllWorkspaceAlerts, acknowledgeWorkspaceAlert, approveRemoteCommand, connectMdmProvider, createManagedWorkspace, createPortalUser, createSamplePortalSession, createWorkApplication, downloadAuditExport, evaluatePwaAccess, exportWorkspaceReport, getAccessPolicy, getApiScope, getAuditIntegrity, getAuditRecords, getBootstrapStatus, getCompliancePolicy, getCurrentPortalUser, getDashboardMetrics, getDevice, getDeviceActivity, getDeviceIdentifiers, getDeviceRemoteCommands, getDevices, getInactiveDevices, getManagedWorkspaces, getMdmIntegrations, getMdmSyncHistory, getPortalSettings, getPortalUsers, getRemoteCommands, getReportHistory, getTrackingPolicy, getWorkApplicationActivity, getWorkApplications, getWorkspaceAlerts, registerWorkspaceScopes, requestDeviceRemediation, setWorkApplicationEnabled, signInPortalUser, signOutPortalUser, submitDeviceDecision, submitDeviceLifecycleAction, submitRemoteCommand, syncMdmProvider, updateAccessPolicy, updateManagedWorkspace, updateMdmSchedule, updatePortalSettings, updatePortalUser, updateTrackingPolicy, updateWorkApplication } from './api'
 import type { AccessEvaluationResponse, ApiAuditRecord, ApiDeviceActivityEvent, ApiDeviceRecord, ApiWorkApplication, ApiWorkApplicationActivity, AccessPolicyResponse, ApprovalDecisionOptions, AuditExportFilters, AuditIntegrity, CompliancePolicy, DashboardMetrics, DeviceIdentifiersResponse, InactiveDevice, ManagedWorkspace, MdmIntegrations, MdmProvider, MdmProviderId, MdmSyncHistoryItem, PortalSettings, PortalUser, RemoteCommand, RemoteCommandResponse, ReportExportHistory, ReportFilters, ReportType, TrackingPolicy, WorkspaceAlert, WorkApplicationInput } from './api'
 
 let configuredTimeZoneId = 'UTC'
@@ -926,13 +926,24 @@ function DeviceGlyph({ kind }: { kind: DeviceKind }) {
   return <span className={`device-glyph glyph-${kind.toLowerCase()}`}><Icon size={18} strokeWidth={1.8} /></span>
 }
 
-function LoginPage({ onSignIn }: { onSignIn: () => void }) {
+function LoginPage({
+  onSignIn,
+  isDevelopment,
+  initialError,
+}: {
+  onSignIn: (email: string, password: string) => Promise<void>
+  isDevelopment: boolean
+  initialError: string
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialError)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => setError(initialError), [initialError])
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     if (!email.trim()) {
@@ -947,7 +958,15 @@ function LoginPage({ onSignIn }: { onSignIn: () => void }) {
       setError('Enter your password.')
       return
     }
-    onSignIn()
+
+    setIsSubmitting(true)
+    try {
+      await onSignIn(email.trim(), password)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not connect. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return <main className="login-screen" aria-current="page">
@@ -964,25 +983,28 @@ function LoginPage({ onSignIn }: { onSignIn: () => void }) {
         <label className="login-field"><span>Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" autoComplete="username" required /></label>
         <label className="login-field"><span>Password</span><span className="password-input-wrap login-password-wrap"><input type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" autoComplete="current-password" required /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>
         {error && <p className="login-help-message" role="alert">{error}</p>}
-        <button className="login-submit" type="submit">Sign in</button>
+        <button className="login-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Signing in…' : 'Sign in'}</button>
       </form>
-      <p className="login-sample-hint">Sample login: alex.mercer@acme.io with any password</p>
+      {isDevelopment && <p className="login-sample-hint">Sample login: alex.mercer@acme.io with any password</p>}
     </section>
   </main>
 }
 
 function App() {
   const initialRoute = useRef(resolveRoute(window.location.pathname))
-  const [isAuthenticated, setIsAuthenticated] = useState(() => sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in')
+  const isDevelopment = import.meta.env.DEV
+  const hasLocalSampleSession = isDevelopment && sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in'
+  const [isAuthenticated, setIsAuthenticated] = useState(hasLocalSampleSession)
   const [backendStatus, setBackendStatus] = useState<'checking' | 'ready' | 'offline'>(() =>
-    sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'checking' : 'offline')
+    hasLocalSampleSession ? 'checking' : 'offline')
   const [backendRetryToken, setBackendRetryToken] = useState(0)
   const [isBuiltInSampleMode, setIsBuiltInSampleMode] = useState(false)
-  const [userEmail, setUserEmail] = useState(() => sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'alex.mercer@acme.io' : '')
-  const [userDisplayName, setUserDisplayName] = useState(() => sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'Customer IT Administrator' : '')
-  const [userId, setUserId] = useState(() => sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' : '')
-  const [userRole, setUserRole] = useState<PortalUser['role']>(() =>
-    sessionStorage.getItem('gatelogiq.sample-session') === 'signed-in' ? 'SystemAdmin' : 'Auditor')
+  const [userEmail, setUserEmail] = useState(hasLocalSampleSession ? 'alex.mercer@acme.io' : '')
+  const [userDisplayName, setUserDisplayName] = useState(hasLocalSampleSession ? 'Customer IT Administrator' : '')
+  const [userId, setUserId] = useState(hasLocalSampleSession ? 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' : '')
+  const [userRole, setUserRole] = useState<PortalUser['role']>(hasLocalSampleSession ? 'SystemAdmin' : 'Auditor')
+  const [isAuthInitializing, setIsAuthInitializing] = useState(!isDevelopment)
+  const [loginError, setLoginError] = useState('')
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [adminMenuOpen, setAdminMenuOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
@@ -1033,7 +1055,40 @@ function App() {
   const helpCloseButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (!isAuthenticated) return
+    if (isDevelopment) return
+    let cancelled = false
+    async function restoreProductionSession() {
+      try {
+        await getBootstrapStatus()
+        const user = await getCurrentPortalUser().catch(() => null)
+        if (cancelled) return
+        if (!user) return
+        setUserEmail(user.email)
+        setUserDisplayName(user.displayName)
+        setUserId(user.id)
+        setUserRole(user.role)
+        setIsBuiltInSampleMode(false)
+        setIsDemoMode(false)
+        setBackendStatus('ready')
+        setIsAuthenticated(true)
+      } catch (requestError) {
+        if (!cancelled) {
+          setBackendStatus('offline')
+          setLoginError(requestError instanceof Error
+            ? `Could not connect to the portal server: ${requestError.message}`
+            : 'Could not connect to the portal server.')
+        }
+      } finally {
+        if (!cancelled) setIsAuthInitializing(false)
+      }
+    }
+
+    void restoreProductionSession()
+    return () => { cancelled = true }
+  }, [isDevelopment])
+
+  useEffect(() => {
+    if (!isAuthenticated || !isDevelopment) return
     let cancelled = false
     setBackendStatus('checking')
     createSamplePortalSession()
@@ -1054,7 +1109,7 @@ function App() {
         }
       })
     return () => { cancelled = true }
-  }, [isAuthenticated, backendRetryToken])
+  }, [isAuthenticated, backendRetryToken, isDevelopment])
 
   useEffect(() => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/'
@@ -1792,16 +1847,27 @@ function App() {
     setUserRole('Auditor')
     window.history.replaceState(null, '', '/login')
     setScreen('dashboard')
-    void signOutPortalUser().catch((error: unknown) => console.warn('Unable to revoke the sample session.', error))
+    void signOutPortalUser().catch((error: unknown) => console.warn('Unable to revoke the portal session.', error))
   }
 
-  function signIn() {
-    sessionStorage.setItem('gatelogiq.sample-session', 'signed-in')
-    setUserEmail('alex.mercer@acme.io')
-    setUserDisplayName('Customer IT Administrator')
-    setUserId('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
-    setUserRole('SystemAdmin')
-    setBackendStatus('checking')
+  async function signIn(email: string, password: string) {
+    if (isDevelopment) {
+      sessionStorage.setItem('gatelogiq.sample-session', 'signed-in')
+      setUserEmail('alex.mercer@acme.io')
+      setUserDisplayName('Customer IT Administrator')
+      setUserId('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+      setUserRole('SystemAdmin')
+      setBackendStatus('checking')
+    } else {
+      const user = await signInPortalUser(email, password)
+      setUserEmail(user.email)
+      setUserDisplayName(user.displayName)
+      setUserId(user.id)
+      setUserRole(user.role)
+      setBackendStatus('ready')
+      setLoginError('')
+    }
+
     setIsLoading(true)
     setDevices([])
     setAudit([])
@@ -1822,6 +1888,12 @@ function App() {
   }
 
   function showBuiltInSampleData() {
+    if (!isDevelopment) {
+      setBackendStatus('offline')
+      setApiError('Sample data preview is only available in local development.')
+      return
+    }
+
     const sampleDevices = createDemoDevices('Engineering')
     setTenant('Acme Corporation')
     setWorkspace('Production')
@@ -1842,7 +1914,8 @@ function App() {
     window.history.replaceState(null, '', '/dashboard')
   }
 
-  if (!isAuthenticated) return <LoginPage onSignIn={signIn} />
+  if (isAuthInitializing) return <main className="login-screen"><section className="login-card"><p role="status">Checking your sign-in…</p></section></main>
+  if (!isAuthenticated) return <LoginPage onSignIn={signIn} isDevelopment={isDevelopment} initialError={loginError} />
   if (backendStatus === 'offline' && !isBuiltInSampleMode) return <main className="login-screen" aria-current="page">
     <div className="login-glow login-glow-left" />
     <div className="login-glow login-glow-right" />
@@ -1850,12 +1923,12 @@ function App() {
       <div className="login-brand-mark"><ShieldCheck size={25} strokeWidth={1.9} /></div>
       <div className="login-brand-name">GateLogiq <span>DEVICE GOVERNANCE</span></div>
       <div className="login-heading">
-        <h1 id="server-status-title">The server is not running.</h1>
-        <p>Double-click start.bat, then press Retry.</p>
+        <h1 id="server-status-title">{isDevelopment ? 'The server is not running.' : 'The portal server is unavailable.'}</h1>
+        <p>{isDevelopment ? 'Double-click start.bat, then press Retry.' : 'Please try again shortly or contact the portal administrator.'}</p>
       </div>
       <div className="login-form">
         <button type="button" className="login-submit" onClick={retryBackend}>Retry</button>
-        <button type="button" className="button button-secondary" onClick={showBuiltInSampleData}>View with built-in sample data</button>
+        {isDevelopment && <button type="button" className="button button-secondary" onClick={showBuiltInSampleData}>View with built-in sample data</button>}
       </div>
     </section>
   </main>
@@ -2151,7 +2224,7 @@ function App() {
           {screen === 'settings' && <SettingsPage
             onNavigate={navigate}
             tenant={tenant}
-            workspace={workspace}
+            workspace={visibleWorkspace}
             onTimeZoneChange={(value) => {
               configuredTimeZoneId = value
               setAdminTimeZone(value)
